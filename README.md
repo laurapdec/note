@@ -1,18 +1,20 @@
-# Whistle
+# Note
 
-Aprenda a reconhecer os pássaros do Brasil pelo canto. Projeto de hobby, sem fins comerciais.
+Treino de ouvido e leitura de partitura: notas, intervalos, acordes, escalas, claves de sol e de fá, e ritmo.
 
     npm install
-    npm run dev        # abre o app
-    npm test           # testes
-    npm run build      # site estático em dist/
-    npm run catalogo   # refaz src/catalogo.json e public/midia (precisa de ffmpeg)
+    npm run dev      # abre o app
+    npm test         # testes
+    npm run build    # site estático em dist/
+    npm run icone    # refaz os ícones em public/
 
-O progresso fica só no navegador. Esta cópia não está ligada a nenhum servidor: não há contas, e o ranking
-usa links com o placar do dia. Para ligar contas, crie um projeto próprio no Supabase, rode `supabase/esquema.sql`
-nele e ponha `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY` em `.env.production`.
+O conteúdo está em `src/catalogo.ts` (o que se aprende, as dicas e as trilhas) e a montagem das lições, em `src/licao.ts`.
+Os sons são sintetizados na hora (`src/som.ts`) e as figuras são desenhadas em SVG (`src/figuras.tsx`), sem arquivos de mídia.
 
-Para revisar os áudios, abra o app com `#revisar` no fim do endereço.
+O que muda com cada instrumento (onde a nota aparece, timbre, lugar na garagem) está em `src/instrumentos.ts`.
 
-Cantos e fotos vêm do iNaturalist, sob licenças Creative Commons. Várias proíbem uso comercial (NC),
-então o app não pode ser vendido nem ter anúncios com este catálogo. Os créditos ficam em `src/catalogo.json`.
+Os rockstarzinhos são desenhados em `src/astros.tsx`; nomes, preços e como ganhar cada um ficam em `src/visual.ts`.
+
+O progresso fica só no navegador, sem contas nem servidor. A banda usa links com o placar do dia.
+
+As claves, acidentes e a pausa são contornos da fonte Noto Music (SIL Open Font License 1.1).

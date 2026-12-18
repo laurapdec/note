@@ -1,42 +1,43 @@
 import { useEffect, useState } from 'react'
 import { junta, limpaNome, semanaDe, valida, type Cartao } from './amigos'
-import { compraItem, limpaVisual, novidades, veste, type Ave as AveDesenhada, type Item, type Novidades, type Visual } from './nivel'
-import { REGIOES, type Especie, type No, type Regiao } from './licao'
+import { TRILHAS, type Assunto, type Trilha } from './catalogo'
+import { nivelDe } from './nivel'
+import type { No } from './licao'
+import { codigoVisual, compraPeca, ehPeca, ganhou, limpaVisual, sorteia, veste, type Peca, type Visual } from './visual'
 
-/** caixa: quanto maior, mais bem aprendido. vence: dia em que o pássaro volta para revisão. */
-interface Ave { caixa: number; vence: number }
+/** caixa: quanto maior, mais bem aprendido. vence: dia em que volta para revisão. */
+interface Memoria { caixa: number; vence: number }
 interface Placar { dia: number; xp: number; licoes: number; seguidas: number; perfeitas: number }
+/** Alguém inventado para completar a banda. Sem nome, vale o do astro. */
+export interface Ficticio { id: string; nome: string; visual: Visual }
 export interface Progresso {
-  regiao: Regiao | null
+  trilha: Trilha | null
   xp: number
   sequencia: number
   recorde: number
   ultimoDia: number
-  aves: Record<number, Ave>
-  sementes: number
+  /** O que já foi aprendido, por id do catálogo */
+  sabidos: Record<number, Memoria>
+  palhetas: number
   gelos: number
   congelados: number[]
   /** XP ganho em cada dia jogado */
   dias: Record<number, number>
   desafios: string[]
+  visual: Visual
+  /** Astros e itens comprados com palhetas */
+  comprados: Peca[]
   hoje: Placar
   id: string
   nome: string
   amigos: Cartao[]
+  ficticios: Ficticio[]
   efeitos: boolean
-  /** Momento da última lição ou compra: decide qual aparelho tem o dado mais novo */
-  em: number
-  /** Conta à qual este progresso pertence, ou vazio */
-  dono: string
-  /** Pássaro desenhado e acessórios em uso */
-  visual: Visual
-  /** Pássaros e acessórios comprados com sementes */
-  comprados: string[]
 }
 export interface Resultado { ids: number[]; erradas: ReadonlySet<number>; acertos: number; total: number; seguidas: number; desafio?: string }
-export interface Ganhos { xp: number; sementes: number; missoes: string[]; primeiraDoDia: boolean; novidades: Novidades }
+export interface Ganhos { xp: number; palhetas: number; missoes: string[]; primeiraDoDia: boolean; /** Nível novo, se subiu */ nivel: number | null; /** Astros e itens liberados agora */ pecas: Peca[] }
 
-const CHAVE = 'whistle-progresso'
+const CHAVE = 'note-progresso'
 const INTERVALOS = [1, 2, 4, 8, 16, 32] // dias até a próxima revisão, por caixa
 const POR_REVISAO = 5
 export const PRECO_GELO = 100
@@ -47,44 +48,40 @@ const PREMIO_MISSAO = 15
 export const diaDe = (d = new Date()) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5
 export const xpDaLicao = (acertos: number) => 10 + 2 * acertos
 
-const novoId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('')
+export const novoId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('')
 
-export function interpreta(texto: string | null, hoje: number): Progresso {
+const ehId = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{6,24}$/.test(x)
+
+export function interpreta(texto: string | null): Progresso {
   let p: Record<string, unknown> = {}
   try { const j = JSON.parse(texto ?? '{}'); if (j && typeof j === 'object') p = j } catch { /* dado estragado: começa do zero */ }
   const num = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : 0)
   const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
   const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 
-  const aves: Record<number, Ave> = {}
-  // Formato da primeira versão: só a lista de conhecidas
-  for (const id of lista(p.conhecidas)) if (num(id)) aves[id as number] = { caixa: 0, vence: hoje }
-  for (const [id, v] of Object.entries(obj(p.aves))) {
+  const sabidos: Record<number, Memoria> = {}
+  for (const [id, v] of Object.entries(obj(p.sabidos))) {
     const a = obj(v)
-    if (num(Number(id))) aves[Number(id)] = { caixa: Math.min(num(a.caixa), INTERVALOS.length - 1), vence: num(a.vence) }
+    if (num(Number(id))) sabidos[Number(id)] = { caixa: Math.min(num(a.caixa), INTERVALOS.length - 1), vence: num(a.vence) }
   }
   const sequencia = num(p.sequencia), ultimoDia = num(p.ultimoDia)
   const dias: Record<number, number> = {}
   for (const [d, x] of Object.entries(obj(p.dias))) if (num(Number(d))) dias[Number(d)] = num(x)
-  // Quem vem da versão sem calendário mantém os dias da sequência marcados
-  if (!p.dias) for (let i = 0; i < Math.min(sequencia, 400); i++) dias[ultimoDia - i] = 0
   const h = obj(p.hoje)
   return {
-    regiao: typeof p.regiao === 'string' && Object.hasOwn(REGIOES, p.regiao) ? (p.regiao as Regiao) : null,
-    xp: num(p.xp), sequencia, recorde: Math.max(num(p.recorde), sequencia), ultimoDia, aves, dias,
-    sementes: num(p.sementes),
+    trilha: typeof p.trilha === 'string' && Object.hasOwn(TRILHAS, p.trilha) ? (p.trilha as Trilha) : null,
+    xp: num(p.xp), sequencia, recorde: Math.max(num(p.recorde), sequencia), ultimoDia, sabidos, dias,
+    palhetas: num(p.palhetas ?? p.sementes),
     gelos: p.gelos === undefined ? 1 : Math.min(num(p.gelos), MAX_GELOS), // o primeiro é presente
     congelados: lista(p.congelados).filter((d): d is number => num(d) > 0),
     desafios: lista(p.desafios).filter((d): d is string => typeof d === 'string'),
+    visual: limpaVisual(p.visual), comprados: lista(p.comprados).filter(ehPeca),
     hoje: { dia: num(h.dia), xp: num(h.xp), licoes: num(h.licoes), seguidas: num(h.seguidas), perfeitas: num(h.perfeitas) },
-    id: typeof p.id === 'string' && /^[a-z0-9]{6,24}$/.test(p.id) ? p.id : novoId(),
+    id: ehId(p.id) ? p.id : novoId(),
     nome: typeof p.nome === 'string' ? limpaNome(p.nome) : '',
     amigos: lista(p.amigos).map(valida).filter((a) => a !== null),
+    ficticios: lista(p.ficticios).map(obj).filter((f) => ehId(f.id)).map((f) => ({ id: f.id as string, nome: typeof f.nome === 'string' ? limpaNome(f.nome) : '', visual: limpaVisual(f.visual) })),
     efeitos: p.efeitos !== false,
-    em: num(p.em),
-    dono: typeof p.dono === 'string' ? p.dono : '',
-    visual: limpaVisual(p.visual),
-    comprados: lista(p.comprados).filter((d): d is string => typeof d === 'string'),
   }
 }
 
@@ -112,14 +109,14 @@ const prontas = (p: Progresso, hoje: number) => missoes(p, hoje).filter((m) => m
 
 export function conclui(antes: Progresso, r: Resultado, hoje: number): Progresso {
   const p = viraDia(antes, hoje)
-  const aves = { ...p.aves }
+  const sabidos = { ...p.sabidos }
   for (const id of r.ids) {
-    const a = aves[id]
-    if (r.erradas.has(id)) aves[id] = { caixa: 0, vence: hoje + INTERVALOS[0] }
-    else if (!a) aves[id] = { caixa: 1, vence: hoje + INTERVALOS[1] }
+    const a = sabidos[id]
+    if (r.erradas.has(id)) sabidos[id] = { caixa: 0, vence: hoje + INTERVALOS[0] }
+    else if (!a) sabidos[id] = { caixa: 1, vence: hoje + INTERVALOS[1] }
     else if (a.vence <= hoje) {
       const caixa = Math.min(a.caixa + 1, INTERVALOS.length - 1)
-      aves[id] = { caixa, vence: hoje + INTERVALOS[caixa] }
+      sabidos[id] = { caixa, vence: hoje + INTERVALOS[caixa] }
     } // repetir a lição antes da hora não adianta a revisão
   }
   const xp = xpDaLicao(r.acertos)
@@ -127,7 +124,7 @@ export function conclui(antes: Progresso, r: Resultado, hoje: number): Progresso
   const h = p.hoje.dia === hoje ? p.hoje : { dia: hoje, xp: 0, licoes: 0, seguidas: 0, perfeitas: 0 }
   const desafioNovo = r.desafio && !p.desafios.includes(r.desafio)
   const novo: Progresso = {
-    ...p, aves, sequencia, recorde: Math.max(p.recorde, sequencia), ultimoDia: hoje, xp: p.xp + xp,
+    ...p, sabidos, sequencia, recorde: Math.max(p.recorde, sequencia), ultimoDia: hoje, xp: p.xp + xp,
     dias: { ...p.dias, [hoje]: (p.dias[hoje] ?? 0) + xp },
     desafios: desafioNovo ? [...p.desafios, r.desafio!] : p.desafios,
     hoje: {
@@ -136,73 +133,41 @@ export function conclui(antes: Progresso, r: Resultado, hoje: number): Progresso
     },
   }
   const missoesNovas = prontas(novo, hoje).length - prontas(p, hoje).length
-  return { ...novo, sementes: p.sementes + 10 + (desafioNovo ? 20 : 0) + PREMIO_MISSAO * missoesNovas }
+  return { ...novo, palhetas: p.palhetas + 10 + (desafioNovo ? 20 : 0) + PREMIO_MISSAO * missoesNovas }
 }
 
 export function ganhos(antes: Progresso, depois: Progresso, hoje: number): Ganhos {
   const ja = prontas(antes, hoje)
   return {
-    xp: depois.xp - antes.xp, sementes: depois.sementes - antes.sementes,
-    missoes: prontas(depois, hoje).filter((m) => !ja.includes(m)), primeiraDoDia: antes.ultimoDia !== hoje, novidades: novidades(antes, depois),
+    xp: depois.xp - antes.xp, palhetas: depois.palhetas - antes.palhetas,
+    missoes: prontas(depois, hoje).filter((m) => !ja.includes(m)), primeiraDoDia: antes.ultimoDia !== hoje,
+    nivel: nivelDe(depois.xp) > nivelDe(antes.xp) ? nivelDe(depois.xp) : null, pecas: ganhou(antes, depois),
   }
 }
 
 export const compraGelo = (p: Progresso): Progresso =>
-  p.gelos < MAX_GELOS && p.sementes >= PRECO_GELO ? { ...p, gelos: p.gelos + 1, sementes: p.sementes - PRECO_GELO } : p
+  p.gelos < MAX_GELOS && p.palhetas >= PRECO_GELO ? { ...p, gelos: p.gelos + 1, palhetas: p.palhetas - PRECO_GELO } : p
 
 export const noFeito = (p: Progresso, no: No) =>
-  no.tipo === 'desafio' ? p.desafios.includes(no.chave) : no.alvos.every((e) => p.aves[e.id])
+  no.tipo === 'desafio' ? p.desafios.includes(no.chave) : no.alvos.every((e) => p.sabidos[e.id])
 
 export function meuCartao(p: Progresso, hoje: number): Cartao {
   const xpSemana = Object.entries(p.dias).reduce((n, [d, x]) => n + (semanaDe(Number(d)) === semanaDe(hoje) ? x : 0), 0)
-  return { id: p.id, nome: p.nome, dia: hoje, xp: p.xp, xpSemana, sequencia: p.sequencia, aves: Object.keys(p.aves).length }
+  return { id: p.id, nome: p.nome, dia: hoje, xp: p.xp, xpSemana, sequencia: p.sequencia, sabidos: Object.keys(p.sabidos).length, visual: codigoVisual(p.visual) }
 }
 
-/** Pássaros a revisar: primeiro os menos firmes, depois os que esperam há mais tempo. */
-export function paraRevisar(p: Progresso, especies: Especie[], hoje: number): Especie[] {
-  return especies.filter((e) => p.aves[e.id]?.vence <= hoje)
-    .sort((a, b) => p.aves[a.id].caixa - p.aves[b.id].caixa || p.aves[a.id].vence - p.aves[b.id].vence)
+/** O que revisar: primeiro os menos firmes, depois os que esperam há mais tempo. */
+export function paraRevisar(p: Progresso, assuntos: Assunto[], hoje: number): Assunto[] {
+  return assuntos.filter((e) => p.sabidos[e.id]?.vence <= hoje)
+    .sort((a, b) => p.sabidos[a.id].caixa - p.sabidos[b.id].caixa || p.sabidos[a.id].vence - p.sabidos[b.id].vence)
 }
-export const proximaRevisao = (pendentes: Especie[]) => pendentes.slice(0, POR_REVISAO)
-
-/** Junta o progresso de dois aparelhos da mesma conta. `local` manda nas preferências e nos empates. */
-export function une(local: Progresso, outro: Progresso): Progresso {
-  const base = local.em > outro.em || (local.em === outro.em && local.ultimoDia >= outro.ultimoDia) ? local : outro
-  const resto = base === local ? outro : local
-  const recente = resto.ultimoDia > base.ultimoDia ? resto : base
-  const dias = { ...resto.dias }
-  for (const [d, x] of Object.entries(base.dias)) dias[Number(d)] = Math.max(x, dias[Number(d)] ?? 0)
-  return {
-    ...base, regiao: local.regiao, efeitos: local.efeitos, dono: local.dono, amigos: local.amigos,
-    nome: base.nome || resto.nome, xp: Math.max(base.xp, resto.xp), recorde: Math.max(base.recorde, resto.recorde),
-    sequencia: recente.sequencia, ultimoDia: recente.ultimoDia, hoje: resto.hoje.dia > base.hoje.dia ? resto.hoje : base.hoje,
-    aves: { ...resto.aves, ...base.aves }, dias,
-    congelados: [...new Set([...base.congelados, ...resto.congelados])].sort((a, b) => a - b),
-    desafios: [...new Set([...base.desafios, ...resto.desafios])].sort(),
-    comprados: [...new Set([...base.comprados, ...resto.comprados])].sort(),
-  }
-}
-
-/** Progresso deste aparelho depois de ler o da conta. `apelido` é o nome escolhido ao criar a conta. */
-export function juntaConta(local: Progresso, remoto: Progresso | null, conta: string, hoje: number, apelido = ''): Progresso {
-  let p: Progresso
-  if (local.dono && local.dono !== conta) {
-    // O que está aqui é de outra pessoa: não mistura
-    p = { ...(remoto ?? interpreta(null, hoje)), regiao: local.regiao, efeitos: local.efeitos }
-  } else if (!remoto) p = local
-  else p = une(local.dono ? local : { ...local, em: -1, ultimoDia: Math.min(local.ultimoDia, remoto.ultimoDia || local.ultimoDia) }, remoto)
-  if (!remoto && apelido) p = { ...p, nome: limpaNome(apelido) }
-  return viraDia({ ...p, dono: conta }, hoje)
-}
-
-/** Parte que vai para a conta, em texto, para comparar e guardar. */
-export const paraNuvem = (p: Progresso) => JSON.stringify({ ...p, regiao: null, efeitos: true, amigos: [], dono: '' })
+export const proximaRevisao = (pendentes: Assunto[]) => pendentes.slice(0, POR_REVISAO)
 
 export function useProgresso() {
   const [p, setP] = useState(() => {
     let texto: string | null = null
     try { texto = localStorage.getItem(CHAVE) } catch { /* armazenamento bloqueado */ }
-    return viraDia(interpreta(texto, diaDe()), diaDe())
+    return viraDia(interpreta(texto), diaDe())
   })
   useEffect(() => {
     try { localStorage.setItem(CHAVE, JSON.stringify(p)) } catch { /* modo privado: vale só nesta visita */ }
@@ -216,14 +181,15 @@ export function useProgresso() {
   }, [])
   return {
     p, hoje,
-    muda: (parte: Partial<Pick<Progresso, 'regiao' | 'nome' | 'efeitos' | 'amigos'>>) => setP((x) => ({ ...x, ...parte, em: parte.nome === undefined ? x.em : Date.now() })),
-    compra: () => setP((x) => { const y = compraGelo(x); return y === x ? x : { ...y, em: Date.now() } }),
-    veste: (escolha: AveDesenhada | Item) => setP((x) => { const y = veste(x, escolha); return y === x ? x : { ...y, em: Date.now() } }),
-    compraItem: (i: AveDesenhada | Item) => setP((x) => { const y = compraItem(x, i); return y === x ? x : { ...y, em: Date.now() } }),
-    aplica: setP,
+    muda: (parte: Partial<Pick<Progresso, 'trilha' | 'nome' | 'efeitos' | 'amigos' | 'ficticios'>>) => setP((x) => ({ ...x, ...parte })),
+    compra: () => setP(compraGelo),
+    salvaFicticio: (f: Ficticio) => setP((a) => ({ ...a, ficticios: a.ficticios.some((x) => x.id === f.id) ? a.ficticios.map((x) => (x.id === f.id ? f : x)) : [...a.ficticios, f] })),
+    veste: (x: Peca) => setP((a) => veste(a, x)),
+    compraPeca: (x: Peca) => setP((a) => compraPeca(a, x)),
+    sorteia: () => setP((a) => sorteia(a)),
     adiciona: (c: Cartao) => setP((x) => ({ ...x, amigos: junta(x.amigos, c) })),
     concluiLicao: (r: Resultado): Ganhos => {
-      const dia = diaDe(), novo = { ...conclui(p, r, dia), em: Date.now() }
+      const dia = diaDe(), novo = conclui(p, r, dia)
       setHoje(dia); setP(novo)
       return ganhos(p, novo, dia)
     },

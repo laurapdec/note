@@ -1,5 +1,7 @@
+import { leCodigoVisual } from './visual'
+
 /** Cartão de jogador que viaja no link de convite. Não há servidor: ele vale para o dia em que foi enviado. */
-export interface Cartao { id: string; nome: string; dia: number; xp: number; xpSemana: number; sequencia: number; aves: number }
+export interface Cartao { id: string; nome: string; dia: number; xp: number; xpSemana: number; sequencia: number; sabidos: number; /** Astro e roupas, em código; falta nos links antigos */ visual?: string }
 
 /** Semana de segunda a domingo (o dia 0, 1/1/1970, foi uma quinta). */
 export const semanaDe = (dia: number) => Math.floor((dia + 3) / 7)
@@ -10,20 +12,21 @@ export function valida(c: unknown): Cartao | null {
   const x = c as Record<string, unknown>
   const num = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e7
   if (typeof x.id !== 'string' || !/^[a-z0-9]{6,24}$/.test(x.id) || typeof x.nome !== 'string' || !limpaNome(x.nome)) return null
-  if (![x.dia, x.xp, x.xpSemana, x.sequencia, x.aves].every(num)) return null
-  return { id: x.id, nome: limpaNome(x.nome), dia: x.dia as number, xp: x.xp as number, xpSemana: x.xpSemana as number, sequencia: x.sequencia as number, aves: x.aves as number }
+  if (![x.dia, x.xp, x.xpSemana, x.sequencia, x.sabidos].every(num)) return null
+  return { id: x.id, nome: limpaNome(x.nome), dia: x.dia as number, xp: x.xp as number, xpSemana: x.xpSemana as number, sequencia: x.sequencia as number, sabidos: x.sabidos as number,
+    ...(typeof x.visual === 'string' && leCodigoVisual(x.visual) ? { visual: x.visual } : {}) }
 }
 
 export function codifica(c: Cartao): string {
-  const bytes = new TextEncoder().encode(JSON.stringify([c.id, c.nome, c.dia, c.xp, c.xpSemana, c.sequencia, c.aves]))
+  const bytes = new TextEncoder().encode(JSON.stringify([c.id, c.nome, c.dia, c.xp, c.xpSemana, c.sequencia, c.sabidos, c.visual]))
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 export function decodifica(t: string): Cartao | null {
   try {
     const bytes = Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
-    const [id, nome, dia, xp, xpSemana, sequencia, aves] = JSON.parse(new TextDecoder().decode(bytes))
-    return valida({ id, nome, dia, xp, xpSemana, sequencia, aves })
+    const [id, nome, dia, xp, xpSemana, sequencia, sabidos, visual] = JSON.parse(new TextDecoder().decode(bytes))
+    return valida({ id, nome, dia, xp, xpSemana, sequencia, sabidos, visual })
   } catch { return null }
 }
 

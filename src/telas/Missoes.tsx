@@ -1,6 +1,6 @@
 import { semanaDe } from '../amigos'
 import { Cubo, Estoque } from '../Gelo'
-import { Barra, Bento, Icone, plural } from '../pecas'
+import { Barra, Icone, plural } from '../pecas'
 import { MAX_GELOS, missoes, PRECO_GELO, type Progresso } from '../progresso'
 
 const DIAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']
@@ -26,7 +26,7 @@ export function Semana({ p, hoje }: { p: Progresso; hoje: number }) {
 
 export function Missoes({ p, hoje, compra }: { p: Progresso; hoje: number; compra: () => void }) {
   const jogou = p.ultimoDia === hoje
-  const falta = PRECO_GELO - p.sementes
+  const falta = PRECO_GELO - p.palhetas
   return (
     <div className="pagina">
       <section className={`sequencia${p.sequencia ? '' : ' apagada'}`} aria-label="Sequência">
@@ -44,7 +44,7 @@ export function Missoes({ p, hoje, compra }: { p: Progresso; hoje: number; compr
         <ul className="missoes">
           {missoes(p, hoje).map((m) => (
             <li key={m.texto} className={m.feito >= m.meta ? 'pronta' : ''}>
-              <div><strong>{m.texto}</strong><span className="premio"><Icone nome="semente" />{m.feito >= m.meta ? 'Recebido' : `+${m.premio}`}</span></div>
+              <div><strong>{m.texto}</strong><span className="premio"><Icone nome="palheta" />{m.feito >= m.meta ? 'Recebido' : `+${m.premio}`}</span></div>
               <div><Barra valor={m.feito} meta={m.meta} rotulo={m.texto} /><small>{m.feito}/{m.meta}</small></div>
             </li>
           ))}
@@ -59,11 +59,11 @@ export function Missoes({ p, hoje, compra }: { p: Progresso; hoje: number; compr
             <h3>Gelo da sequência</h3>
             <p>Protege sua sequência quando você fica um dia sem jogar. É usado sozinho. Você tem {p.gelos} de {MAX_GELOS}.</p>
             <button className="secundario" disabled={p.gelos >= MAX_GELOS || falta > 0} onClick={compra}>
-              {p.gelos >= MAX_GELOS ? 'Estoque cheio' : falta > 0 ? `Faltam ${plural(falta, 'semente', 'sementes')}` : <><Icone nome="semente" />Comprar por {PRECO_GELO}</>}
+              {p.gelos >= MAX_GELOS ? 'Estoque cheio' : falta > 0 ? `Faltam ${plural(falta, 'palheta', 'palhetas')}` : <><Icone nome="palheta" />Comprar por {PRECO_GELO}</>}
             </button>
           </div>
         </div>
-        <p className="dica"><Bento /><span>Você ganha 10 sementes por lição, 15 por missão e 20 por desafio vencido. No Perfil, elas também compram acessórios.</span></p>
+        <p className="dica"><Icone nome="palheta" /><span>Você ganha 10 palhetas por lição, 15 por missão e 20 por desafio vencido. Troque por astros, roupas e instrumentos no seu perfil.</span></p>
       </section>
     </div>
   )
