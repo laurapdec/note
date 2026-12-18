@@ -1,4 +1,4 @@
-// Refaz public/icone-192.png e icone-512.png: o punk de moicano, de óculos escuros, cantando.
+// Refaz public/icone-192.png e icone-512.png: o Michael Jackson de chapéu preto, com o microfone.
 import { Resvg } from '@resvg/resvg-js'
 import { writeFile } from 'node:fs/promises'
 import { createElement } from 'react'
@@ -7,7 +7,7 @@ import { createServer } from 'vite'
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } })
 const { Astro } = await vite.ssrLoadModule('/src/astros.tsx')
-const astro = renderToStaticMarkup(createElement(Astro, { canta: true, visual: { astro: 'moicano', cabeca: '', rosto: 'escuros', mao: 'microfone' } }))
+const astro = renderToStaticMarkup(createElement(Astro, { canta: true, visual: { astro: 'rei', cabeca: '', rosto: '', mao: 'microfone' } }))
 await vite.close()
 
 // Cabeça e microfone ficam no círculo central, que o Android nunca corta

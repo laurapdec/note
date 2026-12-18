@@ -121,11 +121,13 @@ const DESENHOS: Record<Astro, Desenho> = {
     barba: <path d="M30 48q2 27 30 27t30-27q-4 12-14 12-7-4-16-4t-16 4q-10 0-14-12zM51 63q9-6 18 0-9 8-18 0z" fill="#211813" fillRule="evenodd" />, peito: <Terno gravata="#f7cf2d" lapela="#55286f" />,
   },
   harry: {
-    pele: '#f6cfb0', roupa: '#f7cf2d', calca: '#27407c', olhos: '#4f9a5e',
-    atras: <path d="M30 30q-9 8-7 18 1 6-4 11 6 3 11-1 1 6 6 8V30zM90 30q9 8 7 18-1 6 4 11-6 3-11-1-1 6-6 8V30z" fill="#3f2718" />,
-    frente: <path d="M28 46Q25 28 35 20q9 2 22-3 18 4 28 3 10 8 7 26-3-9-9-14-13 1-24-6-10 7-22 5-6 6-9 15z" fill="#5a3a24" />,
-    topo: <><path d="M32 25Q24 8 42 3q4-11 20-9 20-3 25 12 9 8 2 20-10-4-18-9-18 10-39 8z" fill="#5a3a24" /><path d="M71 16Q60 4 44 8M73 15Q70 2 58-1M75 16q9-4 8-11M69 18q-14 2-27-1" stroke="#3f2718" strokeWidth="2.200" strokeLinecap="round" fill="none" /></>,
-    peito: <><path d="M36 84h48M36 94h48M36 104h48" stroke="#e0745a" strokeWidth="5" /><path d="M52 72l8 9 8-9z" fill="#f6cfb0" /><path d="M48 75q12 14 24 0" stroke="#fff" strokeWidth="3.600" strokeDasharray=".1 4.300" strokeLinecap="round" fill="none" /></>,
+    pele: '#f8d3b6', roupa: '#fff4e2', manga: '#f7a8c0', calca: '#42598a',
+    atras: <path d="M31 34c-7 5-6 13-7 19-1 3-2 4-4 5 5 2 9 1 12-2l4 2V34zM89 34c7 5 6 13 7 19 1 3 2 4 4 5-5 2-9 1-12-2l-4 2V34z" fill="#4a2c1a" />,
+    // Só a parte de baixo, que aparece sob os chapéus
+    frente: <path d="M32 45c-3 3-7 3-10 1 3-3 2-7 1-11-1-6 1-12 8-13L63 17 89 22c7 1 9 6 8 11-1 4-2 8 1 11-3 3-7 2-9-1-3-6-3-13-8-17-6-4-13-3-18-9-3 6-11 6-17 9-8 4-9 12-14 19z" fill="#6f452b" />,
+    topo: <><path d="M32 45c-3 3-7 3-10 1 3-3 2-7 1-11-2-12 3-21 11-25C36-3 50-12 64-7c12-5 25 2 27 13 8 6 9 16 6 27-1 4-2 8 1 11-3 3-7 2-9-1-3-6-3-13-8-17-6-4-13-3-18-9-3 6-11 6-17 9-8 4-9 12-14 19z" fill="#6f452b" /><path d="M63 17C66 5 57-1 49 5c-8 5-9 12-18 18M63 17c1-9 9-14 17-9 6 4 6 10 12 15" stroke="#4a2c1a" strokeWidth="2" strokeLinecap="round" fill="none" /><path d="M59-2C50-4 42 1 38 8M71-2c7-1 13 3 16 9" stroke="#936040" strokeWidth="2" strokeLinecap="round" fill="none" /></>,
+    pintura: <path d="M41 33.500q5-2.500 9-.5M70 33q4-2 9 .5" stroke="#4a2c1a" strokeWidth="2" strokeLinecap="round" fill="none" />,
+    peito: <><path d="M36 70h13l3 42H36zM84 70H71l-3 42h16z" fill="#f7a8c0" /><path d="M60 99q-8-5.500-7-10.500 1-3.500 4-3 2 .3 3 2.500 1-2.200 3-2.500 3-.5 4 3 1 5-7 10.500z" fill="#e8506e" /></>,
   },
   niall: {
     pele: '#fbdcc6', roupa: '#2f7fd0', calca: '#e5d3ae', olhos: '#5aa5e8', frente: <path d={CURTO} fill="#b98a45" />,

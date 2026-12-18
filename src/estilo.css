@@ -192,16 +192,41 @@ progress::-moz-progress-bar { background: var(--destaque); }
 .campo label { font-weight: 700; }
 .campo input { border: 2px solid var(--linha-sombra); border-radius: 14px; min-height: 52px; padding: 0 1rem; font-size: 1.1rem; width: 100%; }
 .campo small { font-weight: 450; color: var(--tinta-suave); }
+/* Neve no app todo: azul bem claro, para aparecer no branco e no escuro */
+.nevasca { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+.nevasca svg { position: absolute; top: -24px; aspect-ratio: 1; overflow: visible; fill: none; stroke: #a5d0ee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .85; filter: drop-shadow(0 0 1px #fff); animation: cai linear infinite; }
+@keyframes cai { 50% { transform: translate(var(--vento), 54vh) rotate(calc(var(--giro) / 2)); } to { transform: translate(0, 108vh) rotate(var(--giro)); } }
+@media (prefers-reduced-motion: reduce) { .nevasca { display: none; } }
+
 /* Garagem da banda */
-.garagem { position: relative; overflow: hidden; border-radius: 20px; background: #f2c491; }
+/* Janela vista de fora: caixilho de madeira, neve em cima e no peitoril */
+.janela { position: relative; margin: 14px 4px 10px; padding: 13px 13px 30px; background: linear-gradient(90deg, #5f3e2e, #7d5540 5%, #7d5540 95%, #5f3e2e); border-radius: 5px; box-shadow: inset 0 0 0 2px #4c3024, 0 5px 0 #3f271d; }
+.neve-topo { position: absolute; left: -12px; top: -17px; width: calc(100% + 30px); height: 34px; pointer-events: none; }
+.peitoril { position: absolute; left: -10px; right: -10px; bottom: -8px; height: 19px; background: #8f634a; border-radius: 4px; box-shadow: inset 0 -5px 0 #5f3e2e; }
+.neve-peitoril { position: absolute; left: -6px; bottom: 9px; width: calc(100% + 12px); height: 25px; pointer-events: none; }
+.garagem { position: relative; overflow: hidden; border-radius: 2px; background: #a98467; box-shadow: 0 0 0 3px #3f271d; }
+/* Barras entre os vidros; o vidro é limpo, sem reflexo */
+.vidro { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 4px 8px rgb(20 26 36 / .35); }
+.vidro::before, .vidro::after { content: ''; position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #7d5540; box-shadow: inset 2px 0 0 #9b7058, 2px 0 3px rgb(20 26 36 / .35); }
+.vidro::before { left: 33.333%; } .vidro::after { left: 66.667%; }
+.garagem li { position: relative; }
+.garagem li:nth-child(3n+4)::before { content: ''; position: absolute; z-index: 1; left: 0; top: -13px; width: 300%; height: 8px; background: #7d5540; box-shadow: inset 0 2px 0 #9b7058, 0 2px 3px rgb(20 26 36 / .35); pointer-events: none; }
+.luz { animation: pisca 2.4s ease-in-out infinite; }
+@keyframes pisca { 0%, 45%, 100% { opacity: 1; } 70% { opacity: .3; } }
+.neve { animation: neva 9s linear infinite; }
+@keyframes neva { to { transform: translateY(170px); } }
+.estrela { animation: pisca 4.8s ease-in-out infinite; }
 /* Altura fixa: quando entra mais gente, só o chão cresce */
 .cenario { position: absolute; inset: 0 0 auto; width: 100%; height: 424px; }
-.garagem ul { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem 0; padding: 64px .3rem .7rem; }
+.garagem ul { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 0; padding: 64px 0 1rem; }
 .garagem button { width: 100%; background: none; border: 0; padding: 0; display: grid; justify-items: center; gap: .2rem; }
-.musico { position: relative; display: block; width: 104px; max-width: 100%; }
+.musico { position: relative; display: block; width: 104px; max-width: 100%; filter: saturate(.86); }
+.musico::before { content: ''; position: absolute; left: 14%; right: 14%; bottom: -3px; height: 13px; border-radius: 50%; background: radial-gradient(closest-side, rgb(20 28 40 / .5), transparent); }
+.musico > svg { position: relative; }
+.musico > .bateria { position: absolute; }
 .bateria { position: absolute; left: -4%; bottom: -3px; width: 108%; }
-.fantasma .musico { opacity: .42; }
-.cracha { background: #fff; border-radius: 10px; padding: .1rem .5rem; font-size: .78rem; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; }
+.fantasma .musico { opacity: .6; filter: saturate(.8) brightness(1.15) drop-shadow(0 0 5px rgb(255 255 255 / .75)); }
+.cracha { background: #fff; border-radius: 10px; padding: .1rem .5rem; font-size: .78rem; line-height: 1.25; max-width: calc(100% - 14px); overflow-wrap: anywhere; }
 .cracha strong { display: block; font-size: .88rem; }
 .ficticio .cracha { border: 1.5px dashed var(--destaque-sombra); }
 .salvar { position: sticky; bottom: 0; background: #fff; padding: .6rem 0 .2rem; display: grid; gap: .4rem; }

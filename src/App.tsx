@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { decodifica, type Cartao } from './amigos'
 import { Astro } from './astros'
 import { TRILHAS, type Trilha } from './catalogo'
@@ -14,7 +14,7 @@ import { Aprender, type Aula } from './telas/Aprender'
 import { Colecao } from './telas/Colecao'
 import { Missoes } from './telas/Missoes'
 import { Perfil } from './telas/Perfil'
-import { leCodigoVisual, vitrine, VISUAL, ITENS, listaItens, type Astro as NomeAstro, type Visual } from './visual'
+import { leCodigoVisual, vitrine, VISUAL, ITENS, listaItens, type Astro as NomeAstro } from './visual'
 
 const trilhas = Object.entries(TRILHAS) as [Trilha, (typeof TRILHAS)[Trilha]][]
 const ABAS = { aprender: 'Aprender', colecao: 'Coleção', missoes: 'Missões', banda: 'Banda', perfil: 'Perfil' } satisfies Partial<Record<NomeIcone, string>>
@@ -57,16 +57,6 @@ function Aceitar({ codigo, fecha }: { codigo: string; fecha: (aceitou: boolean) 
         : <button className="principal" onClick={() => fecha(false)}>Entendi</button>}
     </Folha>
   )
-}
-
-/** O ícone da aba do navegador é o rosto do astro de quem joga. */
-function IconeDaAba({ visual }: { visual: Visual }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const svg = ref.current?.querySelector('svg'), link = document.querySelector<HTMLLinkElement>('link[rel=icon]')
-    if (svg && link) link.href = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
-  }, [visual])
-  return <span ref={ref} hidden><Astro visual={visual} corte="rosto" /></span>
 }
 
 const ABERTURA: NomeAstro[] = ['princesa', 'rei', 'moicano', 'poeta', 'rebelde']
@@ -130,7 +120,6 @@ export function App() {
 
   return (
     <MeuInstrumento value={mao}>
-      <IconeDaAba visual={p.visual} />
       <header className="topo">
         <button className="escolhida" onClick={() => setTrocaTrilha(true)} aria-label={`Trilha: ${TRILHAS[p.trilha].nome}. Trocar`}>{TRILHAS[p.trilha].nome}<Icone nome="baixo" /></button>
         <button className={`medida${p.ultimoDia === hoje ? '' : ' apagada'}`} onClick={() => vai('missoes')} aria-label={plural(p.sequencia, 'dia seguido', 'dias seguidos')}><Icone nome="chama" />{curto(p.sequencia)}</button>
