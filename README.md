@@ -15,6 +15,8 @@ O que muda com cada instrumento (onde a nota aparece, timbre, lugar na garagem) 
 
 Os rockstarzinhos são desenhados em `src/astros.tsx`; nomes, preços e como ganhar cada um ficam em `src/visual.ts`.
 
-O progresso fica só no navegador, sem contas nem servidor. A banda usa links com o placar do dia.
+Sem conta, o progresso fica só no navegador e a banda usa links com o placar do dia.
+Com conta, os dois ficam no Supabase, no mesmo projeto do Whistle: rode `supabase/esquema.sql` no SQL Editor uma vez.
+O login é comum aos dois apps; todo o resto do Note tem o prefixo `note_`. O endereço e a chave pública estão em `.env`.
 
 As claves, acidentes e a pausa são contornos da fonte Noto Music (SIL Open Font License 1.1).

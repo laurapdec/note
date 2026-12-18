@@ -233,6 +233,13 @@ progress::-moz-progress-bar { background: var(--destaque); }
 .ganhou li { display: flex; align-items: center; gap: .8rem; text-align: left; border: 2px solid var(--linha); border-radius: 16px; padding: .5rem .8rem; }
 .ganhou .astro { width: 58px; height: 66px; }
 .ganhou strong { flex: 1; }
+.com-ver { position: relative; }
+.com-ver input { padding-right: 6rem; }
+.com-ver button { position: absolute; right: 1rem; top: 0; min-height: 52px; }
+.alternar { display: grid; grid-template-columns: 1fr 1fr; background: var(--apagado); border-radius: 14px; padding: 4px; }
+.alternar button { border: 0; background: none; min-height: 44px; border-radius: 11px; font-weight: 700; color: var(--tinta-suave); }
+.alternar button[aria-pressed='true'] { background: #fff; color: var(--tinta); box-shadow: 0 1px 3px rgb(33 26 58 / .2); }
+.vermelho { color: var(--vermelho); min-height: 44px; }
 .cabeca { display: flex; align-items: center; gap: 1rem; }
 .cabeca > div { min-width: 0; overflow-wrap: anywhere; }
 .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: .6rem; width: 100%; }

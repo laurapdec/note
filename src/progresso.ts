@@ -33,6 +33,10 @@ export interface Progresso {
   amigos: Cartao[]
   ficticios: Ficticio[]
   efeitos: boolean
+  /** Momento da última mudança que vai para a conta: decide qual aparelho tem o dado mais novo */
+  em: number
+  /** Conta à qual este progresso pertence, ou vazio */
+  dono: string
 }
 export interface Resultado { ids: number[]; erradas: ReadonlySet<number>; acertos: number; total: number; seguidas: number; desafio?: string }
 export interface Ganhos { xp: number; palhetas: number; missoes: string[]; primeiraDoDia: boolean; /** Nível novo, se subiu */ nivel: number | null; /** Astros e itens liberados agora */ pecas: Peca[] }
@@ -81,7 +85,7 @@ export function interpreta(texto: string | null): Progresso {
     nome: typeof p.nome === 'string' ? limpaNome(p.nome) : '',
     amigos: lista(p.amigos).map(valida).filter((a) => a !== null),
     ficticios: lista(p.ficticios).map(obj).filter((f) => ehId(f.id)).map((f) => ({ id: f.id as string, nome: typeof f.nome === 'string' ? limpaNome(f.nome) : '', visual: limpaVisual(f.visual) })),
-    efeitos: p.efeitos !== false,
+    efeitos: p.efeitos !== false, em: num(p.em), dono: typeof p.dono === 'string' ? p.dono : '',
   }
 }
 
@@ -163,6 +167,44 @@ export function paraRevisar(p: Progresso, assuntos: Assunto[], hoje: number): As
 }
 export const proximaRevisao = (pendentes: Assunto[]) => pendentes.slice(0, POR_REVISAO)
 
+/** Junta o progresso de dois aparelhos da mesma conta. `local` manda nas preferências e nos empates. */
+export function une(local: Progresso, outro: Progresso): Progresso {
+  const base = local.em > outro.em || (local.em === outro.em && local.ultimoDia >= outro.ultimoDia) ? local : outro
+  const resto = base === local ? outro : local
+  const recente = resto.ultimoDia > base.ultimoDia ? resto : base
+  const dias = { ...resto.dias }
+  for (const [d, x] of Object.entries(base.dias)) dias[Number(d)] = Math.max(x, dias[Number(d)] ?? 0)
+  return {
+    ...base, trilha: local.trilha, efeitos: local.efeitos, dono: local.dono, amigos: local.amigos,
+    nome: base.nome || resto.nome, xp: Math.max(base.xp, resto.xp), recorde: Math.max(base.recorde, resto.recorde),
+    sequencia: recente.sequencia, ultimoDia: recente.ultimoDia, hoje: resto.hoje.dia > base.hoje.dia ? resto.hoje : base.hoje,
+    sabidos: { ...resto.sabidos, ...base.sabidos }, dias,
+    congelados: [...new Set([...base.congelados, ...resto.congelados])].sort((a, b) => a - b),
+    desafios: [...new Set([...base.desafios, ...resto.desafios])].sort(),
+    comprados: [...new Set([...base.comprados, ...resto.comprados])].sort(),
+  }
+}
+
+/** Progresso deste aparelho depois de ler o da conta. `apelido` é o nome escolhido ao criar a conta. */
+export function juntaConta(local: Progresso, remoto: Progresso | null, conta: string, hoje: number, apelido = ''): Progresso {
+  let p: Progresso
+  if (local.dono && local.dono !== conta) {
+    // O que está aqui é de outra pessoa: não mistura
+    p = { ...(remoto ?? interpreta(null)), trilha: local.trilha, efeitos: local.efeitos }
+  } else if (!remoto) p = local
+  else if (local.dono) p = une(local, remoto)
+  else {
+    // Primeira vez neste aparelho: a conta manda, mas a banda inventada aqui vai junto
+    p = une({ ...local, em: -1, ultimoDia: Math.min(local.ultimoDia, remoto.ultimoDia || local.ultimoDia) }, remoto)
+    p = { ...p, ficticios: [...p.ficticios, ...local.ficticios.filter((f) => !p.ficticios.some((x) => x.id === f.id))] }
+  }
+  if (!remoto && !p.nome) p = { ...p, nome: limpaNome(apelido) }
+  return viraDia({ ...p, dono: conta }, hoje)
+}
+
+/** Parte que vai para a conta, em texto, para comparar e guardar. */
+export const paraNuvem = (p: Progresso) => JSON.stringify({ ...p, trilha: null, efeitos: true, amigos: [], dono: '' })
+
 export function useProgresso() {
   const [p, setP] = useState(() => {
     let texto: string | null = null
@@ -179,17 +221,21 @@ export function useProgresso() {
     document.addEventListener('visibilitychange', f)
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
+  const mexe = (f: (x: Progresso) => Progresso) => setP((x) => { const y = f(x); return y === x ? x : { ...y, em: Date.now() } })
   return {
     p, hoje,
-    muda: (parte: Partial<Pick<Progresso, 'trilha' | 'nome' | 'efeitos' | 'amigos' | 'ficticios'>>) => setP((x) => ({ ...x, ...parte })),
-    compra: () => setP(compraGelo),
-    salvaFicticio: (f: Ficticio) => setP((a) => ({ ...a, ficticios: a.ficticios.some((x) => x.id === f.id) ? a.ficticios.map((x) => (x.id === f.id ? f : x)) : [...a.ficticios, f] })),
-    veste: (x: Peca) => setP((a) => veste(a, x)),
-    compraPeca: (x: Peca) => setP((a) => compraPeca(a, x)),
-    sorteia: () => setP((a) => sorteia(a)),
+    /** Trilha, sons e cartões recebidos por link ficam só neste aparelho */
+    ajusta: (parte: Partial<Pick<Progresso, 'trilha' | 'efeitos' | 'amigos'>>) => setP((x) => ({ ...x, ...parte })),
+    muda: (parte: Partial<Pick<Progresso, 'nome' | 'ficticios'>>) => mexe((x) => ({ ...x, ...parte })),
+    compra: () => mexe(compraGelo),
+    salvaFicticio: (f: Ficticio) => mexe((a) => ({ ...a, ficticios: a.ficticios.some((x) => x.id === f.id) ? a.ficticios.map((x) => (x.id === f.id ? f : x)) : [...a.ficticios, f] })),
+    veste: (x: Peca) => mexe((a) => veste(a, x)),
+    compraPeca: (x: Peca) => mexe((a) => compraPeca(a, x)),
+    sorteia: () => mexe((a) => sorteia(a)),
+    aplica: setP,
     adiciona: (c: Cartao) => setP((x) => ({ ...x, amigos: junta(x.amigos, c) })),
     concluiLicao: (r: Resultado): Ganhos => {
-      const dia = diaDe(), novo = conclui(p, r, dia)
+      const dia = diaDe(), novo = { ...conclui(p, r, dia), em: Date.now() }
       setHoje(dia); setP(novo)
       return ganhos(p, novo, dia)
     },

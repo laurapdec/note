@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { decodifica, type Cartao } from './amigos'
 import { Astro } from './astros'
 import { TRILHAS, type Trilha } from './catalogo'
+import { aceitaConvite, useNuvem, verConvite, type Convite } from './nuvem'
 import { curto, Folha, Icone, plural, type NomeIcone } from './pecas'
 import { useProgresso } from './progresso'
 import { para, usaTimbre } from './som'
@@ -13,7 +14,7 @@ import { Aprender, type Aula } from './telas/Aprender'
 import { Colecao } from './telas/Colecao'
 import { Missoes } from './telas/Missoes'
 import { Perfil } from './telas/Perfil'
-import { vitrine, VISUAL, ITENS, listaItens, type Astro as NomeAstro, type Visual } from './visual'
+import { leCodigoVisual, vitrine, VISUAL, ITENS, listaItens, type Astro as NomeAstro, type Visual } from './visual'
 
 const trilhas = Object.entries(TRILHAS) as [Trilha, (typeof TRILHAS)[Trilha]][]
 const ABAS = { aprender: 'Aprender', colecao: 'Coleção', missoes: 'Missões', banda: 'Banda', perfil: 'Perfil' } satisfies Partial<Record<NomeIcone, string>>
@@ -30,6 +31,34 @@ function Trilhas({ atual, escolhe }: { atual: Trilha | null; escolhe: (t: Trilha
   )
 }
 
+// O convite espera a pessoa escolher a trilha e entrar na conta, mesmo se ela recarregar a página
+const CONVITE = 'note-convite'
+const leConvite = () => { try { return localStorage.getItem(CONVITE) ?? '' } catch { return '' } }
+const guardaConvite = (c: string) => { try { if (c) localStorage.setItem(CONVITE, c); else localStorage.removeItem(CONVITE) } catch { /* modo privado */ } }
+
+/** Convite recebido por quem já está com a conta aberta. */
+function Aceitar({ codigo, fecha }: { codigo: string; fecha: (aceitou: boolean) => void }) {
+  const [c, setC] = useState<Convite | null | 'carregando' | 'erro'>('carregando')
+  const busca = () => { setC('carregando'); verConvite(codigo).then(setC, () => setC('erro')) }
+  useEffect(busca, [codigo])
+  if (c === 'carregando') return null
+  const visual = c && c !== 'erro' && !c.sou_eu ? leCodigoVisual(c.visual) : null
+  const [titulo, texto] = c === 'erro' ? ['Sem conexão', 'Não consegui abrir o convite. Confira a internet e tente de novo.']
+    : !c ? ['Convite com problema', 'Este link não vale mais. Peça para mandarem de novo.']
+    : c.sou_eu ? ['Este link é seu', 'Mande para alguém: quem aceitar entra na sua banda, e você na dela.']
+    : c.ja_amigo ? ['Vocês já tocam juntos', `${c.nome || 'Essa pessoa'} já está na sua banda.`]
+    : [`Tocar com ${c.nome || 'essa pessoa'}?`, 'Vocês vão aparecer na garagem e no ranking um do outro.']
+  return (
+    <Folha titulo={titulo} aoFechar={() => fecha(false)}>
+      {visual && <div className="palco"><Astro visual={visual} canta /></div>}
+      <p>{texto}</p>
+      {c === 'erro' ? <button className="principal" onClick={busca}>Tentar de novo</button>
+        : c && !c.sou_eu && !c.ja_amigo ? <button className="principal" onClick={() => aceitaConvite(codigo).then((ok) => (ok ? fecha(true) : setC(null)), () => setC('erro'))}>Entrar na banda</button>
+        : <button className="principal" onClick={() => fecha(false)}>Entendi</button>}
+    </Folha>
+  )
+}
+
 /** O ícone da aba do navegador é o rosto do astro de quem joga. */
 function IconeDaAba({ visual }: { visual: Visual }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -43,7 +72,10 @@ function IconeDaAba({ visual }: { visual: Visual }) {
 const ABERTURA: NomeAstro[] = ['princesa', 'rei', 'moicano', 'poeta', 'rebelde']
 
 export function App() {
-  const { p, hoje, muda, compra, salvaFicticio, veste, compraPeca, sorteia, adiciona, concluiLicao } = useProgresso()
+  const { p, hoje, muda, compra, salvaFicticio, veste, compraPeca, sorteia, adiciona, concluiLicao, ajusta, aplica } = useProgresso()
+  const nuvem = useNuvem(p, aplica)
+  const [codigo, setCodigo] = useState(leConvite)
+  const [versaoBanda, setVersaoBanda] = useState(0)
   const [aba, setAba] = useState(leAba)
   const [aula, setAula] = useState<Aula | null>(null)
   const [trocaTrilha, setTrocaTrilha] = useState(false)
@@ -53,6 +85,11 @@ export function App() {
     const f = () => {
       if (location.hash.startsWith('#amigo=')) {
         setConvite(decodifica(location.hash.slice(7)) ?? 'invalido')
+        history.replaceState(null, '', '#banda')
+      }
+      if (location.hash.startsWith('#convite=')) {
+        const c = location.hash.slice(9)
+        guardaConvite(c); setCodigo(c)
         history.replaceState(null, '', '#banda')
       }
       setAba(leAba())
@@ -80,7 +117,7 @@ export function App() {
           {listaItens.filter((i) => ITENS[i].lugar === 'mao').map((i) => <button key={i} aria-pressed={mao === i} onClick={() => veste(i)}><Astro visual={vitrine(p.visual, i)} />{ITENS[i].nome}</button>)}
         </div>
         <h2>O que você quer treinar?</h2>
-        <Trilhas atual={null} escolhe={(trilha) => muda({ trilha })} />
+        <Trilhas atual={null} escolhe={(trilha) => ajusta({ trilha })} />
       </main>
     )
   }
@@ -104,8 +141,8 @@ export function App() {
         {aba === 'aprender' && <Aprender p={p} hoje={hoje} comeca={comeca} abrePerfil={() => vai('perfil')} />}
         {aba === 'colecao' && <Colecao p={p} />}
         {aba === 'missoes' && <Missoes p={p} hoje={hoje} compra={compra} />}
-        {aba === 'banda' && <Banda p={p} hoje={hoje} muda={muda} veste={veste} salvaFicticio={salvaFicticio} />}
-        {aba === 'perfil' && <Perfil p={p} muda={muda} veste={veste} compra={compraPeca} sorteia={sorteia} />}
+        {aba === 'banda' && <Banda key={versaoBanda} p={p} hoje={hoje} nuvem={nuvem} convidado={!!codigo} ajusta={ajusta} muda={muda} veste={veste} salvaFicticio={salvaFicticio} />}
+        {aba === 'perfil' && <Perfil p={p} muda={muda} ajusta={ajusta} nuvem={nuvem} abreConta={() => vai('banda')} veste={veste} compra={compraPeca} sorteia={sorteia} />}
       </main>
       <nav className="abas" aria-label="Páginas">
         {(Object.entries(ABAS) as [Aba, string][]).map(([a, nome]) => (
@@ -115,9 +152,15 @@ export function App() {
 
       {trocaTrilha && (
         <Folha titulo="O que você quer treinar?" aoFechar={() => setTrocaTrilha(false)}>
-          <Trilhas atual={p.trilha} escolhe={(trilha) => { muda({ trilha }); setTrocaTrilha(false); vai('aprender') }} />
+          <Trilhas atual={p.trilha} escolhe={(trilha) => { ajusta({ trilha }); setTrocaTrilha(false); vai('aprender') }} />
           <p className="apoio">O que você já aprendeu vale em todas as trilhas.</p>
         </Folha>
+      )}
+      {codigo && nuvem.conta && nuvem.codigo && (
+        <Aceitar codigo={codigo} fecha={(aceitou) => {
+          guardaConvite(''); setCodigo('')
+          if (aceitou) { setVersaoBanda((n) => n + 1); vai('banda') }
+        }} />
       )}
       {convite && (
         <Folha titulo={convite === 'invalido' ? 'Convite com problema' : convite.id === p.id ? 'Este link é seu' : `${convite.nome} na sua banda?`} aoFechar={() => setConvite(null)}>

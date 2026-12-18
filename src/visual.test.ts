@@ -8,7 +8,7 @@ it('astros e itens não repetem nome interno', () => {
   expect(Object.keys(ASTROS).filter((a) => Object.hasOwn(ITENS, a))).toEqual([])
 })
 it('começa com os astros livres e só veste o que já ganhou', () => {
-  expect(listaAstros.filter((a) => tem(zero, a))).toEqual(['moicano', 'princesa', 'rei', 'poeta', 'rebelde', 'justin', 'ariana', 'kendrick', 'tim', 'chico', 'john', 'paul', 'george', 'ringo', 'harry', 'niall', 'zayn', 'louis', 'liam'])
+  expect(listaAstros.filter((a) => tem(zero, a))).toEqual(['moicano', 'princesa', 'rei', 'poeta', 'rebelde', 'justin', 'ariana', 'kendrick', 'ebony', 'ajulia', 'duquesa', 'bk', 'djonga', 'nanda', 'tim', 'chico', 'john', 'paul', 'george', 'ringo', 'harry', 'niall', 'zayn', 'louis', 'liam'])
   expect(veste(zero, 'foguete')).toBe(zero)
   const p = veste(veste(zero, 'rei'), 'bone')
   expect(p.visual).toEqual({ astro: 'rei', cabeca: 'bone', rosto: '', mao: 'teclado' })

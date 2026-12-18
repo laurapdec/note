@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chegada, codifica, decodifica, junta, ranking, semanaDe, type Cartao } from './amigos'
 import type { Assunto } from './catalogo'
-import { compraGelo, conclui, diaDe, ganhos, interpreta, meuCartao, missoes, paraRevisar, viraDia } from './progresso'
+import { juntaConta, paraNuvem, une, compraGelo, conclui, diaDe, ganhos, interpreta, meuCartao, missoes, paraRevisar, viraDia } from './progresso'
 
 const HOJE = 20001 // ímpar: a terceira missão é "acerte 5 seguidas"
 const zero = interpreta(null)
@@ -94,5 +94,39 @@ describe('amigos', () => {
     expect(eu.xpSemana).toBe(12)
     expect(ranking(eu, [{ ...c, dia: seg }], seg).map((x) => x.nome)).toEqual(['Zé 🐦', 'Eu'])
     expect(ranking(eu, [{ ...c, dia: seg - 1 }], seg).map((x) => x.nome)).toEqual(['Eu', 'Zé 🐦'])
+  })
+})
+
+describe('conta em vários aparelhos', () => {
+  const joga = (p: typeof zero, ids: number[], dia: number, em: number) => ({ ...conclui(p, ok(ids, [], 5), dia), em })
+  const base = { ...joga(zero, [1], HOJE, 100), dono: 'ana', nome: 'Ana', trilha: 'notas' as const }
+  const inventado = { id: 'inventado1', nome: 'Zé', visual: zero.visual }
+  it('junta lições feitas em dois aparelhos', () => {
+    const a = joga(base, [2], HOJE + 1, 200), b = { ...joga(base, [3], HOJE + 1, 300), trilha: 'ritmo' as const }
+    const u = une(a, b)
+    expect(Object.keys(u.sabidos)).toEqual(['1', '2', '3'])
+    expect(u).toMatchObject({ xp: 40, sequencia: 2, trilha: 'notas', palhetas: b.palhetas })
+    expect(paraNuvem(une(u, b))).toBe(paraNuvem(u))
+    expect(paraNuvem(une(b, a))).toBe(paraNuvem(u))
+  })
+  it('comparar com a cópia guardada na conta não acusa diferença', () => {
+    const volta = interpreta(paraNuvem({ ...base, ficticios: [inventado] }))
+    expect(paraNuvem(juntaConta({ ...base, ficticios: [inventado] }, volta, 'ana', HOJE))).toBe(paraNuvem(volta))
+  })
+  it('entrar em um celular novo recupera palhetas e sequência, e leva a banda inventada', () => {
+    const remoto = { ...base, palhetas: 300, gelos: 2, sequencia: 9, xp: 900 }
+    const visita = { ...joga(zero, [7], HOJE, 999), trilha: 'ritmo' as const, nome: 'Outra', ficticios: [inventado] }
+    const p = juntaConta(visita, remoto, 'ana', HOJE)
+    expect(p).toMatchObject({ palhetas: 300, gelos: 2, sequencia: 9, xp: 900, nome: 'Ana', trilha: 'ritmo', dono: 'ana', ficticios: [inventado] })
+    expect(Object.keys(p.sabidos)).toEqual(['1', '7'])
+  })
+  it('tirar alguém da banda inventada em um aparelho tira no outro', () => {
+    const antes = { ...base, ficticios: [inventado] }
+    expect(juntaConta(antes, { ...antes, ficticios: [], em: 500 }, 'ana', HOJE).ficticios).toEqual([])
+  })
+  it('conta nova leva o progresso do aparelho, mas não o de outra pessoa', () => {
+    expect(juntaConta({ ...base, dono: '' }, null, 'ana', HOJE, 'Do Whistle')).toMatchObject({ xp: 20, dono: 'ana', nome: 'Ana' })
+    expect(juntaConta(base, null, 'beto', HOJE)).toMatchObject({ xp: 0, sabidos: {}, dono: 'beto', nome: '' })
+    expect(juntaConta(base, null, 'beto', HOJE, 'Beto').nome).toBe('Beto')
   })
 })
