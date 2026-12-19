@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Papel } from '../instrumentos'
 import { codifica, limpaNome, ranking, type Cartao } from '../amigos'
 import { Astro } from '../astros'
+import { Nevasca } from '../neve'
 import { removeAmigo, temNuvem, useBanda, type Nuvem } from '../nuvem'
 import { Folha, Icone, plural } from '../pecas'
 import { meuCartao, novoId, type Ficticio, type Progresso } from '../progresso'
@@ -45,7 +46,7 @@ const Numeros = ({ xp, sequencia, sabidos }: { xp: number; sequencia: number; sa
 
 const visualDe = (c: Cartao) => leCodigoVisual(c.visual ?? '') ?? VISUAL
 
-interface Props { p: Progresso; hoje: number; nuvem: Nuvem; /** Chegou por um convite e ainda não tem conta */ convidado: boolean; ajusta: (x: { amigos: Cartao[] }) => void; muda: (x: { nome?: string; ficticios?: Ficticio[] }) => void; veste: (x: Item) => void; salvaFicticio: (f: Ficticio) => void }
+interface Props { p: Progresso; hoje: number; nuvem: Nuvem; /** Chegou por um convite e ainda não tem conta */ convidado: boolean; ajusta: (x: { amigos?: Cartao[]; neve?: boolean }) => void; muda: (x: { nome?: string; ficticios?: Ficticio[] }) => void; veste: (x: Item) => void; salvaFicticio: (f: Ficticio) => void }
 export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFicticio }: Props) {
   const [aviso, setAviso] = useState('')
   const [aberto, setAberto] = useState<Cartao | null>(null)
@@ -73,7 +74,8 @@ export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFic
     {criaConta && <Folha titulo={convidado ? 'Te chamaram para a banda!' : 'Sua conta'} aoFechar={() => setCriaConta(false)}><FormConta nome={p.nome} salvaNome={(nome) => muda({ nome })} /></Folha>}
   </>
   const garagem = <>
-    <Garagem vaga={setVaga} membros={[
+    {p.neve && <Nevasca />}
+    <Garagem neva={p.neve} vaga={setVaga} membros={[
       ...[eu, ...amigos].map((c) => ({ id: c.id, nome: c.nome, eu: c.id === p.id, visual: visualDe(c) })),
       ...p.ficticios.map((f) => ({ ...f, nome: f.nome || nomeDe(f.visual.astro), eu: false, ficticio: true })),
     ]} abre={(m) => {
@@ -81,6 +83,7 @@ export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFic
       else if (m.ficticio) setEdita(p.ficticios.find((f) => f.id === m.id) ?? null)
       else setAberto(amigos.find((a) => a.id === m.id) ?? null)
     }} />
+    <label className="chave"><span>Neve caindo</span><input type="checkbox" role="switch" checked={p.neve} onChange={(e) => ajusta({ neve: e.target.checked })} /></label>
     <button className="secundario" onClick={() => setEdita({ id: novoId(), nome: '', visual: sorteiaVisual() })}>Criar personagem fictício</button>
     {edita && <EditaFicticio key={edita.id} inicial={edita} fecha={() => setEdita(null)} salva={(f) => { salvaFicticio(f); setEdita(null) }}
       tira={p.ficticios.some((f) => f.id === edita.id) ? () => { muda({ ficticios: p.ficticios.filter((f) => f.id !== edita.id) }); setEdita(null) } : undefined} />}

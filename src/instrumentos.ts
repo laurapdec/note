@@ -16,6 +16,11 @@ const INSTRUMENTOS: Partial<Record<Item, Instrumento>> = {
 }
 export const instrumentoDe = (mao: Item | ''): Instrumento => INSTRUMENTOS[mao || 'teclado']!
 
+/** Cifra de cada nota, do dó ao si. */
+export const CIFRAS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+/** Cifra de cada corda solta, da mais grave à mais aguda. O baixo tem só as quatro primeiras. */
+export const SOLTAS = ['E', 'A', 'D', 'G', 'B', 'E']
+
 /** Onde tocar cada nota, do dó ao si, perto da pestana: [corda a partir da mais grave, casa]. Casa 0 é corda solta. */
 const LA = 0, RE = 1, SOL = 2, SI = 3
 const BRACO = [[LA, 3], [LA, 4], [RE, 0], [RE, 1], [RE, 2], [RE, 3], [RE, 4], [SOL, 0], [SOL, 1], [SOL, 2], [SOL, 3], [SI, 0]]

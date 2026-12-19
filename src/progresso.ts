@@ -33,6 +33,8 @@ export interface Progresso {
   amigos: Cartao[]
   ficticios: Ficticio[]
   efeitos: boolean
+  /** Neve caindo na página da banda */
+  neve: boolean
   /** Momento da última mudança que vai para a conta: decide qual aparelho tem o dado mais novo */
   em: number
   /** Conta à qual este progresso pertence, ou vazio */
@@ -85,7 +87,7 @@ export function interpreta(texto: string | null): Progresso {
     nome: typeof p.nome === 'string' ? limpaNome(p.nome) : '',
     amigos: lista(p.amigos).map(valida).filter((a) => a !== null),
     ficticios: lista(p.ficticios).map(obj).filter((f) => ehId(f.id)).map((f) => ({ id: f.id as string, nome: typeof f.nome === 'string' ? limpaNome(f.nome) : '', visual: limpaVisual(f.visual) })),
-    efeitos: p.efeitos !== false, em: num(p.em), dono: typeof p.dono === 'string' ? p.dono : '',
+    efeitos: p.efeitos !== false, neve: p.neve !== false, em: num(p.em), dono: typeof p.dono === 'string' ? p.dono : '',
   }
 }
 
@@ -175,7 +177,7 @@ export function une(local: Progresso, outro: Progresso): Progresso {
   const dias = { ...resto.dias }
   for (const [d, x] of Object.entries(base.dias)) dias[Number(d)] = Math.max(x, dias[Number(d)] ?? 0)
   return {
-    ...base, trilha: local.trilha, efeitos: local.efeitos, dono: local.dono, amigos: local.amigos,
+    ...base, trilha: local.trilha, efeitos: local.efeitos, neve: local.neve, dono: local.dono, amigos: local.amigos,
     nome: base.nome || resto.nome, xp: Math.max(base.xp, resto.xp), recorde: Math.max(base.recorde, resto.recorde),
     sequencia: recente.sequencia, ultimoDia: recente.ultimoDia, hoje: resto.hoje.dia > base.hoje.dia ? resto.hoje : base.hoje,
     sabidos: { ...resto.sabidos, ...base.sabidos }, dias,
@@ -190,7 +192,7 @@ export function juntaConta(local: Progresso, remoto: Progresso | null, conta: st
   let p: Progresso
   if (local.dono && local.dono !== conta) {
     // O que está aqui é de outra pessoa: não mistura
-    p = { ...(remoto ?? interpreta(null)), trilha: local.trilha, efeitos: local.efeitos }
+    p = { ...(remoto ?? interpreta(null)), trilha: local.trilha, efeitos: local.efeitos, neve: local.neve }
   } else if (!remoto) p = local
   else if (local.dono) p = une(local, remoto)
   else {
@@ -203,7 +205,7 @@ export function juntaConta(local: Progresso, remoto: Progresso | null, conta: st
 }
 
 /** Parte que vai para a conta, em texto, para comparar e guardar. */
-export const paraNuvem = (p: Progresso) => JSON.stringify({ ...p, trilha: null, efeitos: true, amigos: [], dono: '' })
+export const paraNuvem = (p: Progresso) => JSON.stringify({ ...p, trilha: null, efeitos: true, neve: true, amigos: [], dono: '' })
 
 export function useProgresso() {
   const [p, setP] = useState(() => {
@@ -225,7 +227,7 @@ export function useProgresso() {
   return {
     p, hoje,
     /** Trilha, sons e cartões recebidos por link ficam só neste aparelho */
-    ajusta: (parte: Partial<Pick<Progresso, 'trilha' | 'efeitos' | 'amigos'>>) => setP((x) => ({ ...x, ...parte })),
+    ajusta: (parte: Partial<Pick<Progresso, 'trilha' | 'efeitos' | 'neve' | 'amigos'>>) => setP((x) => ({ ...x, ...parte })),
     muda: (parte: Partial<Pick<Progresso, 'nome' | 'ficticios'>>) => mexe((x) => ({ ...x, ...parte })),
     compra: () => mexe(compraGelo),
     salvaFicticio: (f: Ficticio) => mexe((a) => ({ ...a, ficticios: a.ficticios.some((x) => x.id === f.id) ? a.ficticios.map((x) => (x.id === f.id ? f : x)) : [...a.ficticios, f] })),

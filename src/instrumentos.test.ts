@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { CHAVES, formaBanda, instrumentoDe, noBraco, PAPEIS } from './instrumentos'
+import { CHAVES, CIFRAS, formaBanda, instrumentoDe, noBraco, PAPEIS, SOLTAS } from './instrumentos'
 import { ITENS, listaItens, VISUAL, type Item } from './visual'
 
 const maos = listaItens.filter((i) => ITENS[i].lugar === 'mao')
@@ -12,6 +12,7 @@ it('todo instrumento tem vista, e um só lugar na banda', () => {
 })
 it('a posição no braço soa a nota certa, na guitarra e no baixo', () => {
   for (const [cordas, soltas] of [[6, [40, 45, 50, 55, 59, 64]], [4, [28, 33, 38, 43]]] as const) {
+    expect(SOLTAS.slice(0, cordas)).toEqual(soltas.map((m) => CIFRAS[m % 12]))
     for (let s = 0; s < 12; s++) { const [corda, casa] = noBraco(s, cordas); expect((soltas[corda] + casa) % 12, `${cordas} cordas`).toBe(s); expect(casa).toBeLessThanOrEqual(4) }
   }
 })

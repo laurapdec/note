@@ -130,3 +130,9 @@ describe('conta em vários aparelhos', () => {
     expect(juntaConta(base, null, 'beto', HOJE, 'Beto').nome).toBe('Beto')
   })
 })
+it('a escolha da neve fica no aparelho, e vem ligada', () => {
+  expect(interpreta(null).neve).toBe(true)
+  const sem = { ...interpreta(null), neve: false }
+  expect(interpreta(JSON.stringify(sem)).neve).toBe(false)
+  expect(JSON.parse(paraNuvem(sem)).neve).toBe(true)
+})

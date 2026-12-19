@@ -13,7 +13,7 @@ const FLOCOS = Array.from({ length: 26 }, (_, i) => [68 + (i * 47) % 226, (i * 6
 const Presente = ({ x, y, l, a, cor, fita }: { x: number; y: number; l: number; a: number; cor: string; fita: string }) => (
   <g><rect x={x} y={y} width={l} height={a} rx="2.500" fill={cor} /><path d={`M${x + l / 2} ${y}v${a}M${x} ${y + a / 2}h${l}`} stroke={fita} strokeWidth="3.500" /><path d={`M${x + l / 2} ${y}q-9-9-10-2 1 4 10 2 9 2 10-2-1-7-10 2z`} fill={fita} /></g>
 )
-const Cenario = () => (
+const Cenario = ({ neva }: { neva: boolean }) => (
   <svg className="cenario" viewBox="0 0 360 380" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
     <defs>
       <linearGradient id="noite" x2="0" y2="1"><stop stopColor="#10264a" /><stop offset="1" stopColor="#4777a3" /></linearGradient>
@@ -33,7 +33,7 @@ const Cenario = () => (
       <path d="M60 158q50-34 112-8t128-12v70H60z" fill="#86b2d3" /><path d="M60 176q70-22 130-4t110-8v44H60z" fill="#dcebf6" />
       <path d="M212 166l13-34 13 34zM215 148l10-28 10 28z" fill="#22575a" /><path d="M219 137l6-17 6 17q-6-4-12 0z" fill="#eaf1f5" />
       <path d="M262 170l10-26 10 26zM264 156l8-22 8 22z" fill="#22575a" /><path d="M267 148l5-14 5 14q-5-3-10 0z" fill="#eaf1f5" />
-      <g className="neve" fill="#eaf1f5">{[-170, 0].map((d) => FLOCOS.map(([x, y, r], i) => <circle key={`${d}${i}`} cx={x} cy={y + 40 + d} r={r} />))}</g>
+      {neva && <g className="neve" fill="#eaf1f5">{[-170, 0].map((d) => FLOCOS.map(([x, y, r], i) => <circle key={`${d}${i}`} cx={x} cy={y + 40 + d} r={r} />))}</g>}
     </g>
     <path d="M66 46h228v16H66z" fill="#a53d40" /><path d="M66 54h228" stroke="#7a2b31" strokeWidth="2.500" />
     <path d="M64 205V44h232v161" stroke="#54382a" strokeWidth="9" fill="none" /><path d="M54 40q8-11 24-7 16-8 34-1 18-8 38 0 20-8 40 0 18-7 38 1 18-8 36 0 22-5 32 3 12 2 10 8H56q-6 0-2-4z" fill="#eaf1f5" />
@@ -76,11 +76,11 @@ const Neve = ({ className, d }: { className: string; d: string }) => (
 )
 
 /** A banda na garagem, vista de fora pela janela. Instrumento sem ninguém, nem inventado, mostra um fantasma. */
-export function Garagem({ membros, abre, vaga }: { membros: Membro[]; abre: (m: Membro) => void; vaga: (p: Papel) => void }) {
+export function Garagem({ membros, abre, vaga, neva }: { neva: boolean; membros: Membro[]; abre: (m: Membro) => void; vaga: (p: Papel) => void }) {
   return (
     <div className="janela">
     <div className="garagem">
-      <Cenario />
+      <Cenario neva={neva} />
       <ul>
         {formaBanda(membros).map(({ papel, membro }, i) => {
           const visual = membro?.visual ?? papel.fantasma

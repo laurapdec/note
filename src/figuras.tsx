@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Opcao } from './catalogo'
 import { GLIFOS } from './glifos'
-import { CHAVES, instrumentoDe, noBraco } from './instrumentos'
+import { CHAVES, CIFRAS, instrumentoDe, noBraco, SOLTAS } from './instrumentos'
 import { CLAVES, midiDe, sobe, type Clave, type Nota } from './musica'
 import type { Item } from './visual'
 
@@ -62,17 +62,21 @@ type Parte = { tecla: number; titulo?: string }
 const rotulado = (titulo?: string) => (titulo ? { role: 'img', 'aria-label': titulo } : { 'aria-hidden': true as const })
 const MARCA = 'var(--marca)'
 
-/** Começo do braço, como em uma tablatura: corda grave embaixo, pestana à esquerda. Bolinha antes da pestana é corda solta. */
+/** Começo do braço, como em uma tablatura: corda grave embaixo, pestana à esquerda. À esquerda, a cifra de cada corda; na corda solta, a bolinha fica sobre ela. */
 function Braco({ tecla, cordas, titulo }: Parte & { cordas: number }) {
   const [corda, casa] = noBraco(tecla, cordas), vao = 66 / (cordas - 1), y = (c: number) => 74 - c * vao, x = (k: number) => 22 + k * 29
+  const cifra = CIFRAS[tecla], cx = casa ? x(casa - 0.5) : 10
+  const letra = (t: string, lx: number, ly: number, tam: number) => <text x={lx} y={ly + tam * 0.36} textAnchor="middle" fontSize={tam} fontWeight="800" fill="currentColor">{t}</text>
   return (
-    <svg className="figura braco" viewBox="0 0 142 82" {...rotulado(titulo)}>
+    <svg className="figura braco" viewBox="0 -2 142 84" {...rotulado(titulo)}>
       <path d={`M22 ${y(cordas - 1) - 3}H139V77H22z`} fill="#e9cfa8" />
       <circle cx={x(2.5)} cy="41" r="4" fill="#fff" />
       <path d={[1, 2, 3, 4].map((k) => `M${x(k)} 5V77`).join('')} stroke="#8a7354" strokeWidth="2" />
       <path d="M22 5v72" stroke="currentColor" strokeWidth="5" />
       {Array.from({ length: cordas }, (_, c) => <path key={c} d={`M22 ${y(c)}H139`} stroke="currentColor" strokeWidth={2.6 - (c * 1.6) / (cordas - 1)} />)}
-      <circle cx={casa ? x(casa - 0.5) : 10} cy={y(corda)} r="7.500" fill={MARCA} stroke="currentColor" strokeWidth="1.500" />
+      {SOLTAS.slice(0, cordas).map((s, c) => (casa || c !== corda) && <g key={c}>{letra(s, 10, y(c), 9.5)}</g>)}
+      <circle cx={cx} cy={y(corda)} r={casa ? 8.5 : 7.5} fill={MARCA} stroke="currentColor" strokeWidth="1.500" />
+      {letra(cifra, cx, y(corda), cifra.length > 1 ? 9 : casa ? 12 : 11)}
     </svg>
   )
 }

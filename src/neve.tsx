@@ -8,7 +8,7 @@ const floco = (vs: [perto: number, abre: number][]) => Array.from({ length: 6 },
 }).join('')
 const FORMAS = [floco([[6, 3.2]]), floco([[3.6, 2.4], [7, 2.6]]), floco([[4.5, 4]])]
 
-// Posição, tamanho e ritmo variam por floco, mas são fixos: a neve não recomeça quando a tela muda
+// Posição, tamanho e ritmo variam por floco, mas são fixos: a neve não pula quando a página se redesenha
 const FLOCOS = Array.from({ length: 30 }, (_, i) => {
   const dura = 11 + ((i * 7) % 11)
   return {
@@ -17,7 +17,7 @@ const FLOCOS = Array.from({ length: 30 }, (_, i) => {
   } as CSSProperties
 })
 
-/** Flocos caindo e girando sobre o app todo. Não atrapalham os toques, e somem para quem pede menos movimento. */
+/** Flocos caindo e girando sobre a página da banda. Não atrapalham os toques, e somem para quem pede menos movimento. */
 export const Nevasca = () => (
   <div className="nevasca" aria-hidden="true">
     {FLOCOS.map((style, i) => <svg key={i} style={style} viewBox="-12 -12 24 24"><path d={FORMAS[i % 3]} /></svg>)}
