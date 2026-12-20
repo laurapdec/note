@@ -9,12 +9,17 @@ import { noFeito, paraRevisar, proximaRevisao, type Progresso } from '../progres
 import { BarraNivel } from './Nivel'
 
 export interface Aula { tipo: 'licao' | 'desafio' | 'revisao'; titulo: string; alvos: Assunto[]; reforco: Assunto[]; desafio?: string }
-interface Props { p: Progresso; hoje: number; comeca: (a: Aula) => void; abrePerfil: () => void }
+interface Props { p: Progresso; hoje: number; comeca: (a: Aula) => void; abrePerfil: () => void; abreBateria: () => void }
 
 const ICONES: Record<Grupo, NomeIcone> = { nota: 'nota', intervalo: 'intervalo', acorde: 'acorde', escala: 'escala', sol: 'partitura', fa: 'partitura', ritmo: 'ritmo' }
 const CURVA = [0, 62, 84, 40, -30, -78, -66, -14]
 
-export function Aprender({ p, hoje, comeca, abrePerfil }: Props) {
+/** Entrada do minigame. Aqui só para quem toca percussão; na banda, para todos. */
+export const CartaoBateria = ({ abre }: { abre: () => void }) => (
+  <button className="revisar" onClick={abre}><Icone nome="ritmo" /><span><strong>Jogar bateria</strong>Toque no ritmo e ganhe estrelas</span></button>
+)
+
+export function Aprender({ p, hoje, comeca, abrePerfil, abreBateria }: Props) {
   const us = TRILHAS[p.trilha!].unidades.map((u: Unidade) => ({ ...u, nos: nosDaUnidade(u) }))
   const atual = us.flatMap((u) => u.nos).find((n) => !noFeito(p, n))?.chave
   const pendentes = paraRevisar(p, daTrilha(p.trilha!), hoje)
@@ -39,6 +44,7 @@ export function Aprender({ p, hoje, comeca, abrePerfil }: Props) {
           <span><strong>Revisar</strong>{plural(pendentes.length, 'item para treinar de novo', 'itens para treinar de novo')}</span>
         </button>
       )}
+      {(p.visual.mao === 'baquetas' || p.visual.mao === 'pandeiro') && <CartaoBateria abre={abreBateria} />}
       {us.map((u, i) => (
         <section key={u.nos[0].chave} aria-label={`Unidade ${i + 1}`}>
           <header className="unidade">

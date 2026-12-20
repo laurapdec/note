@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { Tambor } from './bateria'
 import type { Som, Timbre, Toque } from './catalogo'
 
 // Todos os sons são feitos na hora, sem arquivos. Tocar um sempre interrompe o anterior.
@@ -56,6 +57,49 @@ function toque(c: AudioContext, saida: AudioNode, t0: number, { midi, em, dura, 
     o.start(t)
     o.stop(t + dura + 0.02)
   }
+}
+
+let chiado: AudioBuffer | null = null
+/** Um tambor da bateria, tocado já. */
+export function bate(tambor: Tambor) {
+  const c = contexto(), t = c.currentTime
+  const volume = (v: number, dura: number) => {
+    const g = c.createGain()
+    g.gain.setValueAtTime(v, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dura)
+    g.connect(c.destination)
+    return g
+  }
+  const pele = (de: number, ate: number, v: number, dura: number) => {
+    const o = c.createOscillator()
+    o.frequency.setValueAtTime(de, t)
+    o.frequency.exponentialRampToValueAtTime(ate, t + dura * 0.4)
+    o.connect(volume(v, dura)); o.start(t); o.stop(t + dura)
+  }
+  const ruido = (corte: number, v: number, dura: number) => {
+    if (!chiado) {
+      chiado = c.createBuffer(1, c.sampleRate * 0.3, c.sampleRate)
+      const d = chiado.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    }
+    const s = c.createBufferSource(), f = c.createBiquadFilter()
+    s.buffer = chiado; f.type = 'highpass'; f.frequency.value = corte
+    s.connect(f).connect(volume(v, dura)); s.start(t); s.stop(t + dura)
+  }
+  if (tambor === 'bumbo') pele(150, 48, 0.6, 0.28)
+  else if (tambor === 'caixa') { pele(230, 170, 0.2, 0.12); ruido(1400, 0.28, 0.17) }
+  else ruido(7500, 0.2, 0.06)
+}
+/** Cliques da contagem e um baixo simples por baixo da bateria. Desligue o nó devolvido para parar. */
+export function acompanha(t0: number, tempo: number, compassos: number): AudioNode {
+  const c = contexto(), g = c.createGain()
+  g.connect(c.destination)
+  for (let i = -4; i < compassos * 4; i++) toque(c, g, t0, { midi: i % 4 === 0 ? 96 : 91, em: i * tempo, dura: 0.06, timbre: 'clique', forca: i < 0 ? 1 : 0.35 })
+  for (let k = 0; k < compassos; k++) {
+    const midi = [40, 40, 45, 43][k % 4]
+    for (const [x, m] of [[0, midi], [1.5, midi], [2, midi + 7], [3, midi]]) toque(c, g, t0, { midi: m, em: (k * 4 + x) * tempo, dura: tempo * 0.9, timbre: 'baixo', forca: 0.9 })
+  }
+  return g
 }
 
 function cala() {

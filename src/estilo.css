@@ -338,3 +338,32 @@ progress::-moz-progress-bar { background: var(--destaque); }
 .grade .oculta .quadro { background: var(--apagado); border-color: var(--apagado); }
 .previa .quadro { width: 84px; height: 72px; aspect-ratio: auto; border-radius: 14px; margin: 0 auto .3rem; }
 .outro .quadro { width: 88px; height: 60px; aspect-ratio: auto; border-radius: 12px; margin: 0; flex: none; }
+
+/* Minigame de bateria */
+.bateria-menu { padding-bottom: 2rem; }
+.bateria-menu .palco .astro { width: 130px; }
+.musicas { display: grid; gap: .8rem; }
+.musicas .secundario { width: 100%; justify-content: space-between; text-align: left; color: var(--tinta); }
+.musicas strong, .musicas small { display: block; }
+.musicas small { font-weight: 450; color: var(--tinta-suave); }
+.estrelas { display: inline-flex; flex: none; }
+.estrelas svg { width: 24px; height: 24px; fill: var(--apagado); stroke: var(--linha-sombra); stroke-width: 1.500; stroke-linejoin: round; }
+.estrelas .cheia { fill: #f6c915; stroke: #a87900; }
+.bateria-fim .rodape { display: grid; gap: .9rem; }
+.estrelas-fim .estrelas svg { width: 56px; height: 56px; }
+.bateria-jogo { height: 100dvh; display: flex; flex-direction: column; gap: .6rem; padding-bottom: max(.8rem, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; touch-action: none; --chimbal: #f6c915; --caixa: #ff8a5c; --bumbo: #b9a7ff; }
+.pistas { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--tinta); border-radius: 16px; overflow: hidden; }
+.coluna { position: relative; background: rgb(255 255 255 / .06); }
+.coluna i { position: absolute; left: 12%; right: 12%; top: -13px; height: 26px; border-radius: 13px; border: 3px solid #fff; visibility: hidden; }
+.chimbal i, .tambores .chimbal { background: var(--chimbal); } .caixa i, .tambores .caixa { background: var(--caixa); } .bumbo i, .tambores .bumbo { background: var(--bumbo); }
+.linha-de-toque { position: absolute; left: 0; right: 0; bottom: 18px; height: 32px; border: solid #fff; border-width: 3px 0; background: rgb(255 255 255 / .14); pointer-events: none; }
+.placar-vivo { position: absolute; inset: 22% 0 auto; display: grid; justify-items: center; gap: .3rem; color: #fff; font-weight: 750; text-shadow: 0 2px 6px #000; pointer-events: none; }
+.placar-vivo strong { font-size: 1.5rem; }
+.placar-vivo .contagem { font-size: 5rem; line-height: 1; }
+.placar-vivo span { font-size: 1.1rem; padding: .15rem .8rem; border-radius: 99px; background: rgb(0 0 0 / .55); text-shadow: none; }
+.placar-vivo .perfeito { color: #9df0bb; } .placar-vivo .perdeu, .placar-vivo .sobra { color: #ffb3a8; }
+.tambores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tambores button { height: clamp(96px, 19dvh, 150px); border: 2px solid var(--tinta); border-radius: 18px; font-weight: 750; font-size: 1.1rem; color: var(--tinta); touch-action: none; -webkit-touch-callout: none; }
+.tambores kbd { display: none; font: inherit; font-size: .85rem; font-weight: 500; }
+.so-teclado { display: none; }
+@media (hover: hover) and (pointer: fine) { .tambores kbd, .so-teclado { display: block; } }

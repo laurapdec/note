@@ -10,6 +10,7 @@ import { TelaLicao } from './TelaLicao'
 import { MeuInstrumento } from './figuras'
 import { instrumentoDe } from './instrumentos'
 import { Banda } from './telas/Banda'
+import { Bateria } from './telas/Bateria'
 import { Aprender, type Aula } from './telas/Aprender'
 import { Colecao } from './telas/Colecao'
 import { Missoes } from './telas/Missoes'
@@ -62,12 +63,13 @@ function Aceitar({ codigo, fecha }: { codigo: string; fecha: (aceitou: boolean) 
 const ABERTURA: NomeAstro[] = ['princesa', 'rei', 'moicano', 'poeta', 'rebelde']
 
 export function App() {
-  const { p, hoje, muda, compra, salvaFicticio, veste, compraPeca, sorteia, adiciona, concluiLicao, ajusta, aplica } = useProgresso()
+  const { p, hoje, muda, compra, salvaFicticio, veste, compraPeca, sorteia, adiciona, concluiLicao, tocaBateria, ajusta, aplica } = useProgresso()
   const nuvem = useNuvem(p, aplica)
   const [codigo, setCodigo] = useState(leConvite)
   const [versaoBanda, setVersaoBanda] = useState(0)
   const [aba, setAba] = useState(leAba)
   const [aula, setAula] = useState<Aula | null>(null)
+  const [bateria, setBateria] = useState(false)
   const [trocaTrilha, setTrocaTrilha] = useState(false)
   const [convite, setConvite] = useState<Cartao | 'invalido' | null>(null)
 
@@ -82,7 +84,8 @@ export function App() {
         guardaConvite(c); setCodigo(c)
         history.replaceState(null, '', '#banda')
       }
-      setAba(leAba())
+      setBateria(location.hash === '#bateria')
+      if (location.hash !== '#bateria') setAba(leAba())
       // O botão voltar do celular sai da lição
       if (location.hash !== '#licao') { para(); setAula(null) }
     }
@@ -116,6 +119,8 @@ export function App() {
     const sai = () => { para(); setAula(null); history.replaceState(null, '', '#aprender'); setAba('aprender'); scrollTo(0, 0) }
     return <MeuInstrumento value={mao}><TelaLicao aula={aula} p={p} hoje={hoje} aoSair={sai} aoConcluir={concluiLicao} veste={veste} /></MeuInstrumento>
   }
+  if (bateria) return <Bateria p={p} aoTocar={tocaBateria} aoSair={() => { setBateria(false); history.replaceState(null, '', `#${aba}`); scrollTo(0, 0) }} />
+  const abreBateria = () => { para(); history.pushState(null, '', '#bateria'); setBateria(true); scrollTo(0, 0) }
   const comeca = (a: Aula) => { history.pushState(null, '', '#licao'); setAula(a); scrollTo(0, 0) }
 
   return (
@@ -127,10 +132,10 @@ export function App() {
         <button className="medida" onClick={() => vai('perfil')} aria-label={`${p.xp} XP`}><Icone nome="raio" />{curto(p.xp)} XP</button>
       </header>
       <main>
-        {aba === 'aprender' && <Aprender p={p} hoje={hoje} comeca={comeca} abrePerfil={() => vai('perfil')} />}
+        {aba === 'aprender' && <Aprender p={p} hoje={hoje} comeca={comeca} abrePerfil={() => vai('perfil')} abreBateria={abreBateria} />}
         {aba === 'colecao' && <Colecao p={p} />}
         {aba === 'missoes' && <Missoes p={p} hoje={hoje} compra={compra} />}
-        {aba === 'banda' && <Banda key={versaoBanda} p={p} hoje={hoje} nuvem={nuvem} convidado={!!codigo} ajusta={ajusta} muda={muda} veste={veste} salvaFicticio={salvaFicticio} />}
+        {aba === 'banda' && <Banda key={versaoBanda} p={p} hoje={hoje} nuvem={nuvem} convidado={!!codigo} ajusta={ajusta} muda={muda} veste={veste} salvaFicticio={salvaFicticio} abreBateria={abreBateria} />}
         {aba === 'perfil' && <Perfil p={p} muda={muda} ajusta={ajusta} nuvem={nuvem} abreConta={() => vai('banda')} veste={veste} compra={compraPeca} sorteia={sorteia} />}
       </main>
       <nav className="abas" aria-label="Páginas">

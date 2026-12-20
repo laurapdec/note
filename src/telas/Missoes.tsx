@@ -63,7 +63,7 @@ export function Missoes({ p, hoje, compra }: { p: Progresso; hoje: number; compr
             </button>
           </div>
         </div>
-        <p className="dica"><Icone nome="palheta" /><span>Você ganha 10 palhetas por lição, 15 por missão e 20 por desafio vencido. Troque por astros, roupas e instrumentos no seu perfil.</span></p>
+        <p className="dica"><Icone nome="palheta" /><span>Você ganha 10 palhetas por lição, 15 por missão, 20 por desafio vencido e 10 por estrela nova na bateria. Troque por astros, roupas e instrumentos no seu perfil.</span></p>
       </section>
     </div>
   )
