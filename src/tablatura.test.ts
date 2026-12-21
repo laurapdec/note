@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { afina, EXEMPLO, leTablatura, tituloDoArquivo } from './tablatura'
+
+// Um riff inventado, no formato dos sites de cifra
+const TEXTO = `Tom: Am
+[Intro]
+
+[Tab - Riff]
+E|-----------------|
+B|-----------------|
+G|-----------------| (2x)
+D|---------2h3-----|
+A|---0-3/5------10-|
+E|-0~--------------|
+
+[Primeira Parte]
+Uma letra qualquer
+(Riff 2X)
+
+[Refrão] [Tab - Refrão]
+E|-----|
+B|-1---|
+G|-0---|
+D|-2---|
+A|-3---|
+E|-----|
+`
+
+describe('tablatura', () => {
+  it('afina pelas letras das cordas', () => {
+    expect(afina(['E', 'A', 'D', 'G', 'B', 'E'])).toEqual([40, 45, 50, 55, 59, 64])
+    expect(afina(['D', 'A', 'D', 'G', 'B', 'E'])).toEqual([38, 45, 50, 55, 59, 64])
+    expect(afina(['E', 'A', 'D', 'G'])).toEqual([28, 33, 38, 43])
+  })
+  it('lê notas, ligados, casas de dois dígitos, repetições e seções', () => {
+    const t = leTablatura(TEXTO, 'Teste')!
+    expect(t.cordas).toBe(6)
+    expect(t.afinacao).toEqual(['E', 'A', 'D', 'G', 'B', 'E'])
+    const riff = t.notas.filter((n) => n.t < 17)
+    expect(riff.map((n) => [n.t, n.corda, n.casa, n.liga])).toEqual([
+      [1, 0, 0, false], [3, 1, 0, false], [5, 1, 3, false], [7, 1, 5, true], [9, 2, 2, false], [11, 2, 3, true], [14, 1, 10, false],
+    ])
+    expect(riff.map((n) => n.midi)).toEqual([40, 45, 48, 50, 52, 53, 55])
+    // 2x no bloco, mais 2x chamado pelo nome, mais o refrão
+    expect(t.fim).toBe(17 * 4 + 5)
+    expect(t.notas).toHaveLength(7 * 4 + 4)
+    expect(t.secoes).toEqual([{ nome: 'Riff', de: 0 }, { nome: 'Primeira Parte', de: 34 }, { nome: 'Refrão', de: 68 }])
+    const acorde = t.notas.filter((n) => n.t === 69)
+    expect(acorde.map((n) => n.midi)).toEqual([48, 52, 55, 60])
+  })
+  it('sem tablatura, não devolve nada', () => {
+    expect(leTablatura('Só a letra da música\nE mais nada')).toBeNull()
+    expect(leTablatura('E|---|\nA|-3-|')).toBeNull()
+  })
+  it('o exemplo toca a melodia certa', () => {
+    const t = leTablatura(EXEMPLO)!
+    expect(t.notas.slice(0, 14).map((n) => n.midi)).toEqual([48, 48, 55, 55, 57, 57, 55, 53, 53, 52, 52, 50, 50, 48])
+    expect(t.notas).toHaveLength(28)
+  })
+  it('tira a extensão e o nome do site do título', () => {
+    expect(tituloDoArquivo('Arctic Monkeys - Do I Wanna Know - Cifra Club.pdf')).toBe('Arctic Monkeys - Do I Wanna Know')
+    expect(tituloDoArquivo('riff.txt')).toBe('riff')
+  })
+})

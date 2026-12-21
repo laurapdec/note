@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catalogo, daTrilha, modosDe, padrao, somDe, TRILHAS, type Assunto, type Trilha, type Unidade } from './catalogo'
-import { montaLicao, nosDaUnidade } from './licao'
+import { escolheTreino, FOCOS, montaLicao, nosDaUnidade, tiposDe } from './licao'
 import { CLAVES, letraDe, lugarNaPauta, midiDe, raizesPara, sobe } from './musica'
 
 const de = (id: number) => catalogo.find((a) => a.id === id)!
@@ -63,9 +63,9 @@ describe.each(Object.keys(TRILHAS) as Trilha[])('trilha %s', (t) => {
       expect(nos.at(-1)).toMatchObject({ tipo: 'desafio', alvos: u.assuntos })
     }
   })
-  it('toda pergunta tem 4 opções do mesmo grupo, sem ambiguidade, e notas que dá para escrever', () => {
+  it.each(FOCOS)('toda pergunta tem 4 opções do mesmo grupo, sem ambiguidade, e notas que dá para escrever (foco %s)', (foco) => {
     for (let vez = 0; vez < 25; vez++) for (const u of unidades) for (const n of nosDaUnidade(u)) {
-      const passos = montaLicao(n.alvos, new Set(), n.reforco)
+      const passos = montaLicao(n.alvos, new Set(), n.reforco, foco)
       for (const p of passos) {
         if (p.tipo === 'conhecer') continue
         expect(p.opcoes).toHaveLength(4)
@@ -81,6 +81,7 @@ describe.each(Object.keys(TRILHAS) as Trilha[])('trilha %s', (t) => {
         const ex = passos.filter((p) => p.tipo !== 'conhecer' && p.alvo.assunto.id === a.id)
         expect(ex).toHaveLength(2)
         expect(ex[0].tipo).not.toBe(ex[1].tipo)
+        for (const p of ex) expect(tiposDe(a.grupo, foco)).toContain(p.tipo)
       }
       expect(passos.filter((p) => p.tipo !== 'conhecer')).toHaveLength(n.alvos.length * 2 + n.reforco.length)
     }
@@ -88,5 +89,31 @@ describe.each(Object.keys(TRILHAS) as Trilha[])('trilha %s', (t) => {
   it('não reapresenta o que já se sabe', () => {
     const { assuntos } = unidades[0]
     expect(montaLicao(assuntos, new Set(assuntos.map((e) => e.id))).some((p) => p.tipo === 'conhecer')).toBe(false)
+  })
+})
+
+describe('foco e treino livre', () => {
+  it('o foco no instrumento só pergunta pelo desenho do instrumento nas notas e na partitura', () => {
+    expect(tiposDe('nota', 'instrumento')).not.toContain('ouvir-nome')
+    expect(tiposDe('sol', 'instrumento')).toEqual(['ver-tecla', 'nome-tecla'])
+    expect(tiposDe('sol', 'teoria')).not.toContain('ver-tecla')
+    expect(tiposDe('intervalo', 'instrumento')).toEqual(tiposDe('intervalo'))
+  })
+  it('treino traz primeiro o que mais se erra e respeita o tamanho', () => {
+    const pool = catalogo.filter((a) => a.grupo === 'intervalo')
+    const peso = (a: Assunto) => (a.id === 206 ? 5 : a.id === 201 ? 3 : 0)
+    const t = escolheTreino(pool, 4, peso)
+    expect(t).toHaveLength(4)
+    expect(t.slice(0, 2).map((a) => a.id)).toEqual([206, 201])
+    expect(new Set(t).size).toBe(4)
+    expect(escolheTreino(pool.slice(0, 2), 10, peso)).toHaveLength(2)
+  })
+  it('treino com grupos misturados monta perguntas certas', () => {
+    const alvos = [de(104), de(207), de(301), de(534), de(620), de(713)]
+    for (const foco of FOCOS) for (const p of montaLicao(alvos, new Set(), [], foco)) {
+      if (p.tipo === 'conhecer') continue
+      expect(p.opcoes).toHaveLength(4)
+      expect(new Set(p.opcoes.map((o) => o.assunto.grupo))).toEqual(new Set([p.alvo.assunto.grupo]))
+    }
   })
 })

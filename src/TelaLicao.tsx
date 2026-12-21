@@ -20,15 +20,17 @@ function pergunta({ tipo, alvo: { assunto: a } }: Exercicio, lugar: string): str
   if (tipo === 'ouvir-nome') return O_QUE[a.grupo as keyof typeof O_QUE]
   if (tipo === 'ouvir-figura') return a.ritmo ? 'Qual ritmo você ouviu?' : a.grupo === 'nota' ? `Que ${lugar} tocou depois do dó?` : 'Qual pauta mostra o que tocou?'
   if (tipo === 'escolhe-som') return a.ritmo ? 'Qual som tem este ritmo?' : a.id === 100 ? 'Em qual som o dó se repete?' : a.grupo === 'nota' ? `Em qual som o ${a.nome.toLowerCase()} vem depois do dó?` : 'Qual é o som desta pauta?'
+  if (tipo === 'nome-tecla') return `Que ${lugar} é o ${a.rotulo.toLowerCase()}?`
   if (tipo === 'nome-figura') return `Onde fica o ${a.rotulo.toLowerCase()} na clave de ${a.grupo === 'sol' ? 'sol' : 'fá'}?`
   return tipo === 'ver-nome' ? 'Que nota é esta?' : `Que ${lugar} é esta nota?`
 }
-const comFigura = (t: Tipo) => t === 'ouvir-figura' || t === 'nome-figura' || t === 'ver-tecla'
-const deLeitura = (t: Tipo) => t === 'ver-nome' || t === 'nome-figura' || t === 'ver-tecla'
+const comFigura = (t: Tipo) => t === 'ouvir-figura' || t === 'nome-figura' || t === 'ver-tecla' || t === 'nome-tecla'
+const deLeitura = (t: Tipo) => t === 'ver-nome' || t === 'nome-figura' || t === 'ver-tecla' || t === 'nome-tecla'
+const noInstrumento = (t: Tipo) => t === 'ver-tecla' || t === 'nome-tecla'
 interface Props { aula: Aula; p: Progresso; hoje: number; aoConcluir: (r: Resultado) => Ganhos; aoSair: () => void; veste: (x: Peca) => void }
 
 export function TelaLicao({ aula, p, hoje, aoConcluir, aoSair, veste }: Props) {
-  const [passos, setPassos] = useState<Passo[]>(() => montaLicao(aula.alvos, new Set(Object.keys(p.sabidos).map(Number)), aula.reforco))
+  const [passos, setPassos] = useState<Passo[]>(() => montaLicao(aula.alvos, new Set(Object.keys(p.sabidos).map(Number)), aula.reforco, p.foco))
   const [i, setI] = useState(0)
   const [acertos, setAcertos] = useState(0)
   const [erradas, setErradas] = useState<ReadonlySet<number>>(new Set())
@@ -153,7 +155,7 @@ function Pergunta({ p, repete, seguidas, responde, avanca }: { p: Exercicio; rep
         {p.opcoes.map((o, n) => (
           <button key={o.assunto.id} className={p.tipo === 'escolhe-som' && id === somDe(o).id ? 'tocando' : ''} aria-pressed={escolha === o}
             onClick={() => { setEscolha(o); if (p.tipo === 'escolhe-som') toca(somDe(o)) }}>
-            {comFigura(p.tipo) ? <Figura o={o} tecla={p.tipo === 'ver-tecla'} titulo={`Opção ${n + 1}`} />
+            {comFigura(p.tipo) ? <Figura o={o} tecla={noInstrumento(p.tipo)} oculta titulo={`Opção ${n + 1}`} />
               : p.tipo === 'escolhe-som' ? <><Ondas />Som {n + 1}</> : o.assunto.rotulo}
           </button>
         ))}
@@ -205,7 +207,7 @@ function Fim({ ganhos, acertos, total, aula, p, hoje, aoSair, veste }: { veste: 
   return (
     <main className="licao fim" key="resultado">
       <Astro visual={p.visual} canta />
-      <Titulo>{acertos === total ? 'Perfeito!' : aula.tipo === 'desafio' ? 'Desafio vencido!' : aula.tipo === 'revisao' ? 'Revisão concluída!' : 'Lição concluída!'}</Titulo>
+      <Titulo>{acertos === total ? 'Perfeito!' : aula.tipo === 'desafio' ? 'Desafio vencido!' : aula.tipo === 'revisao' ? 'Revisão concluída!' : aula.tipo === 'treino' ? 'Treino concluído!' : 'Lição concluída!'}</Titulo>
       <ul className="numeros">
         <li><Icone nome="raio" /><strong>+{ganhos.xp}</strong>XP</li>
         <li><Icone nome="missoes" /><strong>{acertos}/{total}</strong>de primeira</li>

@@ -7,7 +7,7 @@ import { removeAmigo, temNuvem, useBanda, type Nuvem } from '../nuvem'
 import { Folha, Icone, plural } from '../pecas'
 import { meuCartao, novoId, type Ficticio, type Progresso } from '../progresso'
 import { leCodigoVisual, nomeDe, sorteiaVisual, VISUAL, type Item } from '../visual'
-import { CartaoBateria } from './Aprender'
+import { CartaoBateria, CartaoTab } from './Aprender'
 import { FormConta } from './Conta'
 import { Corrida } from './Corrida'
 import { EditaFicticio } from './EditaFicticio'
@@ -47,8 +47,8 @@ const Numeros = ({ xp, sequencia, sabidos }: { xp: number; sequencia: number; sa
 
 const visualDe = (c: Cartao) => leCodigoVisual(c.visual ?? '') ?? VISUAL
 
-interface Props { p: Progresso; hoje: number; nuvem: Nuvem; /** Chegou por um convite e ainda não tem conta */ convidado: boolean; ajusta: (x: { amigos?: Cartao[]; neve?: boolean }) => void; muda: (x: { nome?: string; ficticios?: Ficticio[] }) => void; veste: (x: Item) => void; salvaFicticio: (f: Ficticio) => void; abreBateria: () => void }
-export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFicticio, abreBateria }: Props) {
+interface Props { p: Progresso; hoje: number; nuvem: Nuvem; /** Chegou por um convite e ainda não tem conta */ convidado: boolean; ajusta: (x: { amigos?: Cartao[]; neve?: boolean }) => void; muda: (x: { nome?: string; ficticios?: Ficticio[] }) => void; veste: (x: Item) => void; salvaFicticio: (f: Ficticio) => void; abreBateria: () => void; abreTab: () => void }
+export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFicticio, abreBateria, abreTab }: Props) {
   const [aviso, setAviso] = useState('')
   const [aberto, setAberto] = useState<Cartao | null>(null)
   const [vaga, setVaga] = useState<Papel | null>(null)
@@ -85,6 +85,7 @@ export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFic
       else setAberto(amigos.find((a) => a.id === m.id) ?? null)
     }} />
     <CartaoBateria abre={abreBateria} />
+    <CartaoTab abre={abreTab} />
     <label className="chave"><span>Neve caindo</span><input type="checkbox" role="switch" checked={p.neve} onChange={(e) => ajusta({ neve: e.target.checked })} /></label>
     <button className="secundario" onClick={() => setEdita({ id: novoId(), nome: '', visual: sorteiaVisual() })}>Criar personagem fictício</button>
     {edita && <EditaFicticio key={edita.id} inicial={edita} fecha={() => setEdita(null)} salva={(f) => { salvaFicticio(f); setEdita(null) }}

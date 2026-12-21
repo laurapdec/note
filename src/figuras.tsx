@@ -58,12 +58,13 @@ function Teclado({ tecla, titulo }: { tecla: number; titulo?: string }) {
   )
 }
 
-type Parte = { tecla: number; titulo?: string }
+/** `oculta` tira a letra da bolinha: nas perguntas ela entregaria a resposta. */
+type Parte = { tecla: number; titulo?: string; oculta?: boolean }
 const rotulado = (titulo?: string) => (titulo ? { role: 'img', 'aria-label': titulo } : { 'aria-hidden': true as const })
 const MARCA = 'var(--marca)'
 
 /** Começo do braço, como em uma tablatura: corda grave embaixo, pestana à esquerda. À esquerda, a cifra de cada corda; na corda solta, a bolinha fica sobre ela. */
-function Braco({ tecla, cordas, titulo }: Parte & { cordas: number }) {
+function Braco({ tecla, cordas, titulo, oculta }: Parte & { cordas: number }) {
   const [corda, casa] = noBraco(tecla, cordas), vao = 66 / (cordas - 1), y = (c: number) => 74 - c * vao, x = (k: number) => 22 + k * 29
   const cifra = CIFRAS[tecla], cx = casa ? x(casa - 0.5) : 10
   const letra = (t: string, lx: number, ly: number, tam: number) => <text x={lx} y={ly + tam * 0.36} textAnchor="middle" fontSize={tam} fontWeight="800" fill="currentColor">{t}</text>
@@ -76,7 +77,7 @@ function Braco({ tecla, cordas, titulo }: Parte & { cordas: number }) {
       {Array.from({ length: cordas }, (_, c) => <path key={c} d={`M22 ${y(c)}H139`} stroke="currentColor" strokeWidth={2.6 - (c * 1.6) / (cordas - 1)} />)}
       {SOLTAS.slice(0, cordas).map((s, c) => (casa || c !== corda) && <g key={c}>{letra(s, 10, y(c), 9.5)}</g>)}
       <circle cx={cx} cy={y(corda)} r={casa ? 8.5 : 7.5} fill={MARCA} stroke="currentColor" strokeWidth="1.500" />
-      {letra(cifra, cx, y(corda), cifra.length > 1 ? 9 : casa ? 12 : 11)}
+      {!oculta && letra(cifra, cx, y(corda), cifra.length > 1 ? 9 : casa ? 12 : 11)}
     </svg>
   )
 }
@@ -151,13 +152,13 @@ function Ritmo({ ritmo, titulo }: { ritmo: readonly number[]; titulo?: string })
 }
 
 /** O desenho de um assunto: o instrumento para notas, pauta para o resto, figuras de tempo para ritmo. `tecla` mostra a leitura no instrumento. */
-export function Figura({ o: { assunto: a, tom, modo }, tecla, titulo }: { o: Opcao; tecla?: boolean; titulo?: string }) {
+export function Figura({ o: { assunto: a, tom, modo }, tecla, titulo, oculta }: { o: Opcao; tecla?: boolean; titulo?: string; oculta?: boolean }) {
   if (a.ritmo) return <Ritmo ritmo={a.ritmo} titulo={titulo} />
   if (a.passo !== undefined) {
     const nota = { passo: a.passo, alter: 0 }
-    return tecla ? <NoInstrumento tecla={midiDe(nota) % 12} titulo={titulo} /> : <Pauta clave={a.grupo === 'fa' ? 'fa' : 'sol'} notas={[nota]} junto={false} titulo={titulo} />
+    return tecla ? <NoInstrumento tecla={midiDe(nota) % 12} titulo={titulo} oculta={oculta} /> : <Pauta clave={a.grupo === 'fa' ? 'fa' : 'sol'} notas={[nota]} junto={false} titulo={titulo} />
   }
-  if (a.grupo === 'nota') return <NoInstrumento tecla={midiDe(sobe(tom, a.saltos![0])) % 12} titulo={titulo} />
+  if (a.grupo === 'nota') return <NoInstrumento tecla={midiDe(sobe(tom, a.saltos![0])) % 12} titulo={titulo} oculta={oculta} />
   const notas = a.saltos!.map((s) => sobe(tom, s))
   if (modo === 'desce') notas.reverse()
   return <Pauta clave="sol" notas={notas} junto={modo === 'junto' || a.grupo === 'acorde'} titulo={titulo} />

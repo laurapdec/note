@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chegada, codifica, decodifica, junta, ranking, semanaDe, type Cartao } from './amigos'
 import type { Assunto } from './catalogo'
-import { juntaConta, paraNuvem, une, compraGelo, conclui, diaDe, ganhos, interpreta, meuCartao, missoes, paraRevisar, viraDia } from './progresso'
+import { juntaConta, paraNuvem, pontosFracos, une, compraGelo, conclui, diaDe, ganhos, interpreta, meuCartao, missoes, paraRevisar, viraDia } from './progresso'
 
 const HOJE = 20001 // ímpar: a terceira missão é "acerte 5 seguidas"
 const zero = interpreta(null)
@@ -135,4 +135,26 @@ it('a escolha da neve fica no aparelho, e vem ligada', () => {
   const sem = { ...interpreta(null), neve: false }
   expect(interpreta(JSON.stringify(sem)).neve).toBe(false)
   expect(JSON.parse(paraNuvem(sem)).neve).toBe(true)
+})
+describe('pontos fracos e foco', () => {
+  it('erro sobe 2, lição limpa desce 1, e some no zero', () => {
+    let p = conclui(zero, ok([1, 2], [2]), HOJE)
+    expect(p.erros).toEqual({ 2: 2 })
+    p = conclui(p, ok([1, 2], [1, 2]), HOJE)
+    expect(p.erros).toEqual({ 1: 2, 2: 4 })
+    expect(pontosFracos(p, [esp(1), esp(2), esp(3)]).map((e) => e.id)).toEqual([2, 1])
+    p = conclui(conclui(p, ok([1, 2]), HOJE), ok([1, 2]), HOJE)
+    expect(p.erros).toEqual({ 2: 2 })
+    for (let i = 0; i < 9; i++) p = conclui(p, ok([2], [2]), HOJE)
+    expect(p.erros[2]).toBe(9)
+    expect(interpreta(JSON.stringify(p)).erros).toEqual(p.erros)
+  })
+  it('o foco fica no aparelho e vem nos dois', () => {
+    expect(interpreta(null).foco).toBe('tudo')
+    expect(interpreta('{"foco":"xyz"}').foco).toBe('tudo')
+    const p = { ...interpreta(null), foco: 'instrumento' as const }
+    expect(interpreta(JSON.stringify(p)).foco).toBe('instrumento')
+    expect(JSON.parse(paraNuvem(p)).foco).toBe('tudo')
+    expect(une(p, { ...interpreta(null), em: 999 }).foco).toBe('instrumento')
+  })
 })

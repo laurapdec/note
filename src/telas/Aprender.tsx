@@ -5,11 +5,15 @@ import { nosDaUnidade, type No } from '../licao'
 import { Cubo } from '../Gelo'
 import { Astro } from '../astros'
 import { Folha, Icone, plural, type NomeIcone } from '../pecas'
-import { noFeito, paraRevisar, proximaRevisao, type Progresso } from '../progresso'
+import { noFeito, paraRevisar, pontosFracos, proximaRevisao, type Progresso } from '../progresso'
+import { catalogo } from '../catalogo'
+import type { Foco } from '../licao'
+import { Treino } from './Treino'
+import { instrumentoDe } from '../instrumentos'
 import { BarraNivel } from './Nivel'
 
-export interface Aula { tipo: 'licao' | 'desafio' | 'revisao'; titulo: string; alvos: Assunto[]; reforco: Assunto[]; desafio?: string }
-interface Props { p: Progresso; hoje: number; comeca: (a: Aula) => void; abrePerfil: () => void; abreBateria: () => void }
+export interface Aula { tipo: 'licao' | 'desafio' | 'revisao' | 'treino'; titulo: string; alvos: Assunto[]; reforco: Assunto[]; desafio?: string }
+interface Props { p: Progresso; hoje: number; comeca: (a: Aula) => void; abrePerfil: () => void; abreBateria: () => void; abreTab: () => void; escolheFoco: (f: Foco) => void }
 
 const ICONES: Record<Grupo, NomeIcone> = { nota: 'nota', intervalo: 'intervalo', acorde: 'acorde', escala: 'escala', sol: 'partitura', fa: 'partitura', ritmo: 'ritmo' }
 const CURVA = [0, 62, 84, 40, -30, -78, -66, -14]
@@ -19,10 +23,17 @@ export const CartaoBateria = ({ abre }: { abre: () => void }) => (
   <button className="revisar" onClick={abre}><Icone nome="ritmo" /><span><strong>Jogar bateria</strong>Toque no ritmo e ganhe estrelas</span></button>
 )
 
-export function Aprender({ p, hoje, comeca, abrePerfil, abreBateria }: Props) {
+/** Leitor de tablatura. Aqui só para quem toca instrumento de corda; na banda, para todos. */
+export const CartaoTab = ({ abre }: { abre: () => void }) => (
+  <button className="revisar" onClick={abre}><Icone nome="partitura" /><span><strong>Tocar tablatura</strong>Abra um PDF e veja as notas chegando</span></button>
+)
+
+export function Aprender({ p, hoje, comeca, abrePerfil, abreBateria, abreTab, escolheFoco }: Props) {
   const us = TRILHAS[p.trilha!].unidades.map((u: Unidade) => ({ ...u, nos: nosDaUnidade(u) }))
   const atual = us.flatMap((u) => u.nos).find((n) => !noFeito(p, n))?.chave
   const pendentes = paraRevisar(p, daTrilha(p.trilha!), hoje)
+  const fracos = pontosFracos(p, catalogo).slice(0, 5)
+  const [treino, setTreino] = useState(false)
   const [aberto, setAberto] = useState<{ no: No; unidade: number; numero: number } | null>(null)
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (atual && atual !== us[0]?.nos[0].chave) ref.current?.scrollIntoView({ block: 'center' }) }, [p.trilha])
@@ -44,6 +55,18 @@ export function Aprender({ p, hoje, comeca, abrePerfil, abreBateria }: Props) {
           <span><strong>Revisar</strong>{plural(pendentes.length, 'item para treinar de novo', 'itens para treinar de novo')}</span>
         </button>
       )}
+      {fracos.length > 0 && (
+        <button className="revisar claro" onClick={() => comeca({ tipo: 'treino', titulo: 'Pontos fracos', alvos: fracos, reforco: [] })}>
+          <Icone nome="missoes" />
+          <span><strong>Pontos fracos</strong>O que você mais erra: {fracos.slice(0, 3).map((e) => e.rotulo).join(', ')}{fracos.length > 3 ? '…' : ''}</span>
+        </button>
+      )}
+      <button className="revisar claro" onClick={() => setTreino(true)}>
+        <Icone nome="treino" />
+        <span><strong>Treino livre</strong>Escolha o assunto e o foco</span>
+      </button>
+      {treino && <Treino p={p} aoFechar={() => setTreino(false)} comeca={comeca} escolheFoco={escolheFoco} />}
+      {instrumentoDe(p.visual.mao).vista === 'braco' && <CartaoTab abre={abreTab} />}
       {(p.visual.mao === 'baquetas' || p.visual.mao === 'pandeiro') && <CartaoBateria abre={abreBateria} />}
       {us.map((u, i) => (
         <section key={u.nos[0].chave} aria-label={`Unidade ${i + 1}`}>

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { junta, limpaNome, semanaDe, valida, type Cartao } from './amigos'
 import { TRILHAS, type Assunto, type Trilha } from './catalogo'
 import { nivelDe } from './nivel'
-import type { No } from './licao'
+import { FOCOS, type Foco, type No } from './licao'
 import { codigoVisual, compraPeca, ehPeca, ganhou, limpaVisual, sorteia, veste, type Peca, type Visual } from './visual'
 
 /** caixa: quanto maior, mais bem aprendido. vence: dia em que volta para revisão. */
@@ -19,6 +19,10 @@ export interface Progresso {
   ultimoDia: number
   /** O que já foi aprendido, por id do catálogo */
   sabidos: Record<number, Memoria>
+  /** Quanto cada assunto anda sendo errado: sobe 2 a cada lição com erro, desce 1 a cada lição sem */
+  erros: Record<number, number>
+  /** O que as perguntas pedem mais. Fica só neste aparelho, como a trilha */
+  foco: Foco
   palhetas: number
   gelos: number
   congelados: number[]
@@ -52,6 +56,7 @@ const POR_REVISAO = 5
 export const PRECO_GELO = 100
 export const MAX_GELOS = 2
 const PREMIO_MISSAO = 15
+const MAX_ERROS = 9
 
 /** Número do dia no fuso de quem joga. */
 export const diaDe = (d = new Date()) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5
@@ -73,6 +78,8 @@ export function interpreta(texto: string | null): Progresso {
     const a = obj(v)
     if (num(Number(id))) sabidos[Number(id)] = { caixa: Math.min(num(a.caixa), INTERVALOS.length - 1), vence: num(a.vence) }
   }
+  const erros: Record<number, number> = {}
+  for (const [id, x] of Object.entries(obj(p.erros))) if (num(Number(id)) && num(x)) erros[Number(id)] = Math.min(num(x), MAX_ERROS)
   const sequencia = num(p.sequencia), ultimoDia = num(p.ultimoDia)
   const dias: Record<number, number> = {}
   for (const [d, x] of Object.entries(obj(p.dias))) if (num(Number(d))) dias[Number(d)] = num(x)
@@ -81,7 +88,8 @@ export function interpreta(texto: string | null): Progresso {
   const h = obj(p.hoje)
   return {
     trilha: typeof p.trilha === 'string' && Object.hasOwn(TRILHAS, p.trilha) ? (p.trilha as Trilha) : null,
-    xp: num(p.xp), sequencia, recorde: Math.max(num(p.recorde), sequencia), ultimoDia, sabidos, dias,
+    xp: num(p.xp), sequencia, recorde: Math.max(num(p.recorde), sequencia), ultimoDia, sabidos, erros, dias,
+    foco: FOCOS.includes(p.foco as Foco) ? (p.foco as Foco) : 'tudo',
     palhetas: num(p.palhetas ?? p.sementes),
     gelos: p.gelos === undefined ? 1 : Math.min(num(p.gelos), MAX_GELOS), // o primeiro é presente
     congelados: lista(p.congelados).filter((d): d is number => num(d) > 0),
@@ -120,8 +128,11 @@ const prontas = (p: Progresso, hoje: number) => missoes(p, hoje).filter((m) => m
 
 export function conclui(antes: Progresso, r: Resultado, hoje: number): Progresso {
   const p = viraDia(antes, hoje)
-  const sabidos = { ...p.sabidos }
+  const sabidos = { ...p.sabidos }, erros = { ...p.erros }
   for (const id of r.ids) {
+    const e = r.erradas.has(id) ? Math.min((erros[id] ?? 0) + 2, MAX_ERROS) : (erros[id] ?? 0) - 1
+    if (e > 0) erros[id] = e
+    else delete erros[id]
     const a = sabidos[id]
     if (r.erradas.has(id)) sabidos[id] = { caixa: 0, vence: hoje + INTERVALOS[0] }
     else if (!a) sabidos[id] = { caixa: 1, vence: hoje + INTERVALOS[1] }
@@ -135,7 +146,7 @@ export function conclui(antes: Progresso, r: Resultado, hoje: number): Progresso
   const h = p.hoje.dia === hoje ? p.hoje : { dia: hoje, xp: 0, licoes: 0, seguidas: 0, perfeitas: 0 }
   const desafioNovo = r.desafio && !p.desafios.includes(r.desafio)
   const novo: Progresso = {
-    ...p, sabidos, sequencia, recorde: Math.max(p.recorde, sequencia), ultimoDia: hoje, xp: p.xp + xp,
+    ...p, sabidos, erros, sequencia, recorde: Math.max(p.recorde, sequencia), ultimoDia: hoje, xp: p.xp + xp,
     dias: { ...p.dias, [hoje]: (p.dias[hoje] ?? 0) + xp },
     desafios: desafioNovo ? [...p.desafios, r.desafio!] : p.desafios,
     hoje: {
@@ -179,6 +190,10 @@ export function paraRevisar(p: Progresso, assuntos: Assunto[], hoje: number): As
   return assuntos.filter((e) => p.sabidos[e.id]?.vence <= hoje)
     .sort((a, b) => p.sabidos[a.id].caixa - p.sabidos[b.id].caixa || p.sabidos[a.id].vence - p.sabidos[b.id].vence)
 }
+/** Os assuntos que mais se erra, do pior para o melhor. */
+export const pontosFracos = (p: Progresso, assuntos: Assunto[]): Assunto[] =>
+  assuntos.filter((e) => p.erros[e.id]).sort((a, b) => p.erros[b.id] - p.erros[a.id])
+
 export const proximaRevisao = (pendentes: Assunto[]) => pendentes.slice(0, POR_REVISAO)
 
 /** Junta o progresso de dois aparelhos da mesma conta. `local` manda nas preferências e nos empates. */
@@ -191,10 +206,10 @@ export function une(local: Progresso, outro: Progresso): Progresso {
   const bateria = { ...resto.bateria }
   for (const m of musicas) if (base.bateria[m]) bateria[m] = Math.max(base.bateria[m], bateria[m] ?? 0)
   return {
-    ...base, bateria, trilha: local.trilha, efeitos: local.efeitos, neve: local.neve, dono: local.dono, amigos: local.amigos,
+    ...base, bateria, trilha: local.trilha, foco: local.foco, efeitos: local.efeitos, neve: local.neve, dono: local.dono, amigos: local.amigos,
     nome: base.nome || resto.nome, xp: Math.max(base.xp, resto.xp), recorde: Math.max(base.recorde, resto.recorde),
     sequencia: recente.sequencia, ultimoDia: recente.ultimoDia, hoje: resto.hoje.dia > base.hoje.dia ? resto.hoje : base.hoje,
-    sabidos: { ...resto.sabidos, ...base.sabidos }, dias,
+    sabidos: { ...resto.sabidos, ...base.sabidos }, erros: { ...resto.erros, ...base.erros }, dias,
     congelados: [...new Set([...base.congelados, ...resto.congelados])].sort((a, b) => a - b),
     desafios: [...new Set([...base.desafios, ...resto.desafios])].sort(),
     comprados: [...new Set([...base.comprados, ...resto.comprados])].sort(),
@@ -206,7 +221,7 @@ export function juntaConta(local: Progresso, remoto: Progresso | null, conta: st
   let p: Progresso
   if (local.dono && local.dono !== conta) {
     // O que está aqui é de outra pessoa: não mistura
-    p = { ...(remoto ?? interpreta(null)), trilha: local.trilha, efeitos: local.efeitos, neve: local.neve }
+    p = { ...(remoto ?? interpreta(null)), trilha: local.trilha, foco: local.foco, efeitos: local.efeitos, neve: local.neve }
   } else if (!remoto) p = local
   else if (local.dono) p = une(local, remoto)
   else {
@@ -219,7 +234,7 @@ export function juntaConta(local: Progresso, remoto: Progresso | null, conta: st
 }
 
 /** Parte que vai para a conta, em texto, para comparar e guardar. */
-export const paraNuvem = (p: Progresso) => JSON.stringify({ ...p, trilha: null, efeitos: true, neve: true, amigos: [], dono: '' })
+export const paraNuvem = (p: Progresso) => JSON.stringify({ ...p, trilha: null, foco: 'tudo', efeitos: true, neve: true, amigos: [], dono: '' })
 
 export function useProgresso() {
   const [p, setP] = useState(() => {
@@ -241,7 +256,7 @@ export function useProgresso() {
   return {
     p, hoje,
     /** Trilha, sons e cartões recebidos por link ficam só neste aparelho */
-    ajusta: (parte: Partial<Pick<Progresso, 'trilha' | 'efeitos' | 'neve' | 'amigos'>>) => setP((x) => ({ ...x, ...parte })),
+    ajusta: (parte: Partial<Pick<Progresso, 'trilha' | 'foco' | 'efeitos' | 'neve' | 'amigos'>>) => setP((x) => ({ ...x, ...parte })),
     muda: (parte: Partial<Pick<Progresso, 'nome' | 'ficticios'>>) => mexe((x) => ({ ...x, ...parte })),
     compra: () => mexe(compraGelo),
     salvaFicticio: (f: Ficticio) => mexe((a) => ({ ...a, ficticios: a.ficticios.some((x) => x.id === f.id) ? a.ficticios.map((x) => (x.id === f.id ? f : x)) : [...a.ficticios, f] })),

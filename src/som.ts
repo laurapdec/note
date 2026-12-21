@@ -129,3 +129,14 @@ export function para() {
   muda({ id: null, erro: false })
 }
 export const useSom = () => useSyncExternalStore((f) => (ouvintes.add(f), () => void ouvintes.delete(f)), () => estado)
+
+/** Saída para tocar aos poucos, como no leitor de tablatura. `toca` agenda uma nota; `fecha` cala tudo que já foi agendado. */
+export function palco() {
+  cala()
+  const c = contexto(), g = c.createGain(), limite = c.createDynamicsCompressor()
+  g.connect(limite).connect(c.destination)
+  return {
+    toca: (t0: number, x: Toque) => toque(c, g, t0, x),
+    fecha: () => { g.gain.setTargetAtTime(0, c.currentTime, 0.012); setTimeout(() => g.disconnect(), 90) },
+  }
+}
