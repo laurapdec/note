@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { afina, EXEMPLO, leTablatura, tituloDoArquivo } from './tablatura'
+import { afina, EXEMPLO, leTablatura, nomesDa, notaEscrita, tituloDoArquivo, usaBemois } from './tablatura'
+import { midiDe } from './musica'
 
 // Um riff inventado, no formato dos sites de cifra
 const TEXTO = `Tom: Am
@@ -60,5 +61,24 @@ describe('tablatura', () => {
   it('tira a extensão e o nome do site do título', () => {
     expect(tituloDoArquivo('Arctic Monkeys - Do I Wanna Know - Cifra Club.pdf')).toBe('Arctic Monkeys - Do I Wanna Know')
     expect(tituloDoArquivo('riff.txt')).toBe('riff')
+  })
+})
+
+describe('partitura da tablatura', () => {
+  it('escreve cada altura na nota certa, com sustenido ou bemol', () => {
+    for (let m = 28; m < 90; m++) for (const b of [true, false]) {
+      const n = notaEscrita(m, b)
+      expect(midiDe(n)).toBe(m)
+      expect(Math.abs(n.alter)).toBeLessThanOrEqual(1)
+      if (n.alter) expect(n.alter).toBe(b ? -1 : 1)
+    }
+    expect(notaEscrita(60, false)).toEqual({ passo: 28, alter: 0 })
+    expect(nomesDa(notaEscrita(58, true))).toEqual(['Si♭', 'B♭'])
+    expect(nomesDa(notaEscrita(54, false))).toEqual(['Fá♯', 'F♯'])
+  })
+  it('escolhe bemóis em sol menor e sustenidos em mi maior', () => {
+    expect(usaBemois([43, 46, 50, 51, 53].map((midi) => ({ midi })))).toBe(true)
+    expect(usaBemois([40, 42, 44, 47, 49].map((midi) => ({ midi })))).toBe(false)
+    expect(leTablatura(EXEMPLO)!.bemois).toBe(false)
   })
 })

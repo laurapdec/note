@@ -411,3 +411,11 @@ progress::-moz-progress-bar { background: var(--destaque); }
 .tab-secoes button { flex: none; border: 2px solid var(--linha); border-radius: 99px; padding: .35rem .8rem; background: #fff; font-weight: 650; font-size: .88rem; min-height: 40px; box-shadow: none; }
 .tab-secoes button[aria-pressed='true'] { border-color: var(--acao); background: var(--destaque-claro); }
 .alternar.quatro { grid-template-columns: repeat(4, 1fr); }
+.pauta-corrida { display: block; background: #fff; border: 2px solid var(--linha); border-radius: 16px; color: var(--tinta); flex: none; }
+.pauta-corrida ellipse { fill: currentColor; }
+.pauta-corrida .agora { color: var(--marca-forte); }
+.pauta-corrida .passou { opacity: .3; }
+.pauta-corrida .fundo-clave { fill: #fff; }
+.linha-agora-pauta { stroke: var(--marca); stroke-width: 3; opacity: .6; }
+.soando { min-height: 1.6em; display: flex; flex-wrap: wrap; gap: .2rem 1rem; color: var(--tinta-suave); font-weight: 600; }
+.soando strong { color: var(--tinta); font-size: 1.25rem; }

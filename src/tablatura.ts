@@ -1,9 +1,10 @@
 /** Leitura de tablaturas em texto, como as do Cifra Club, para o leitor que toca sozinho. */
+import { letraDe, type Nota } from './musica'
 
 /** `t` em colunas do texto; `corda` 0 é a mais grave. `liga` é nota de ligado ou deslize: soa mais fraca. */
 export interface NotaTab { t: number; corda: number; casa: number; midi: number; liga: boolean }
 export interface Secao { nome: string; de: number }
-export interface Tablatura { titulo: string; cordas: number; /** Cifra de cada corda, da mais grave à mais aguda */ afinacao: string[]; notas: NotaTab[]; secoes: Secao[]; fim: number }
+export interface Tablatura { titulo: string; cordas: number; /** Escreve com bemóis, como em sol menor, ou com sustenidos */ bemois: boolean; /** Cifra de cada corda, da mais grave à mais aguda */ afinacao: string[]; notas: NotaTab[]; secoes: Secao[]; fim: number }
 
 const CLASSE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const LINHA = /^\s*([A-Ga-g][#b♯♭]?)\s*\|(.*)$/
@@ -100,7 +101,7 @@ export function leTablatura(texto: string, titulo = 'Tablatura'): Tablatura | nu
   }
   if (!notas.length) return null
   notas.sort((a, b) => a.t - b.t || a.corda - b.corda)
-  return { titulo, cordas, afinacao, notas, secoes: secoes.filter((s, i) => secoes[i + 1]?.de !== s.de), fim: t }
+  return { titulo, cordas, bemois: usaBemois(notas), afinacao, notas, secoes: secoes.filter((s, i) => secoes[i + 1]?.de !== s.de), fim: t }
 }
 
 /** Nome do arquivo sem extensão e sem o nome do site. */
@@ -114,3 +115,20 @@ G|-----0-0-2-2-0-------------------| (2x)
 D|-----------------3-3-2-2-0-0-----|
 A|-3-3-------------------------3---|
 E|---------------------------------|`
+
+// [letra a partir do dó, acidente] de cada semitom
+const SUSTENIDOS = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0], [5, 1], [6, 0]]
+const BEMOIS = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [4, -1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]]
+/** Nota na pauta para uma altura. */
+export function notaEscrita(midi: number, bemois: boolean): Nota {
+  const [letra, alter] = (bemois ? BEMOIS : SUSTENIDOS)[midi % 12]
+  return { passo: (Math.floor(midi / 12) - 1) * 7 + letra, alter }
+}
+/** Bemóis quando si♭ e mi♭ aparecem mais que fá♯ e dó♯. */
+export function usaBemois(notas: { midi: number }[]): boolean {
+  const n = (c: number) => notas.filter((x) => x.midi % 12 === c).length
+  return n(10) + n(3) > n(6) + n(1)
+}
+const ACIDENTE = { '-1': '♭', '0': '', '1': '♯' } as Record<string, string>
+/** "Si♭" e "B♭". */
+export const nomesDa = ({ passo, alter }: Nota): [string, string] => [letraDe(passo) + ACIDENTE[alter], 'CDEFGAB'[passo % 7] + ACIDENTE[alter]]

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { textoDoPdf } from '../lePdf'
 import { Icone } from '../pecas'
 import { contexto, palco, para } from '../som'
-import { EXEMPLO, leTablatura, tituloDoArquivo, type Tablatura as Tab } from '../tablatura'
+import { EXEMPLO, leTablatura, nomesDa, notaEscrita, tituloDoArquivo, type Tablatura as Tab } from '../tablatura'
+import { GLIFOS } from '../glifos'
+import { CLAVES, type Nota } from '../musica'
 
 const GUARDA = 'note-tablatura' // a última aberta, só neste aparelho
 const COLUNAS_POR_SEG = 8
@@ -52,6 +54,40 @@ function Abrir({ abre, aoSair }: { abre: (t: Tab) => void; aoSair: () => void })
   )
 }
 
+const S = 1.3, PASSO = 5 * S // a pauta um pouco maior que nas lições
+const Glifo = ({ d, x, y }: { d: string; x: number; y: number }) => <path d={d} transform={`translate(${x} ${y}) scale(${S})`} fill="currentColor" />
+
+/** Pauta que anda junto com a pista: cada nota na mesma coluna da bolinha. Violão e baixo se escrevem uma oitava acima do som. */
+function PautaCorrida({ tab, escritas, pos, perto }: { tab: Tab; escritas: Nota[]; pos: number; perto: (t: number) => boolean }) {
+  const clave = tab.cordas <= 5 ? 'fa' : 'sol', fundo = CLAVES[clave]
+  const passos = escritas.map((n) => n.passo)
+  const alto = Math.max(fundo + 8, ...passos) + 3, baixo = Math.min(fundo, ...passos) - 3
+  const y = (p: number) => (alto - p) * PASSO
+  return (
+    <svg className="pauta-corrida" width="100%" height={(alto - baixo) * PASSO} aria-hidden="true">
+      {[0, 2, 4, 6, 8].map((d) => <path key={d} d={`M0 ${y(fundo + d)}H2000`} stroke="currentColor" strokeWidth="1.300" opacity=".7" />)}
+      {tab.notas.map((n, i) => {
+        if (n.t < pos - 4 || n.t > pos + 40) return null
+        const x = AGORA + (n.t - pos) * PX, { passo, alter } = escritas[i], yn = y(passo)
+        const extras: number[] = []
+        for (let p = fundo - 2; p >= passo; p -= 2) extras.push(p)
+        for (let p = fundo + 10; p <= passo; p += 2) extras.push(p)
+        return (
+          <g key={`${n.t}-${n.corda}`} className={perto(n.t) ? 'agora' : n.t < pos - 1 ? 'passou' : undefined}>
+            {extras.map((p) => <path key={p} d={`M${x - 13} ${y(p)}h26`} stroke="currentColor" strokeWidth="1.600" />)}
+            {alter !== 0 && <Glifo d={alter > 0 ? GLIFOS.sustenido : GLIFOS.bemol} x={x - 23} y={alter > 0 ? yn + 5.2 * S : yn + 4 * S} />}
+            <ellipse cx={x} cy={yn} rx={6.6 * S} ry={4.7 * S} transform={`rotate(-18 ${x} ${yn})`} />
+          </g>
+        )
+      })}
+      <rect x="0" y="0" width={AGORA - 14} height="100%" className="fundo-clave" />
+      <Glifo d={GLIFOS[clave]} x={4} y={clave === 'sol' ? y(fundo) : y(fundo) - 4.2 * S} />
+      <text x={clave === 'sol' ? 17 : 14} y={y(fundo) + (clave === 'sol' ? 32 : 16)} fontSize="11" fontWeight="800" textAnchor="middle" fill="currentColor">8</text>
+      <path d={`M${AGORA} 0V2000`} className="linha-agora-pauta" />
+    </svg>
+  )
+}
+
 function Leitor({ tab, trocar, aoSair }: { tab: Tab; trocar: () => void; aoSair: () => void }) {
   const [pos, setPos] = useState(0)
   const [tocando, setTocando] = useState(false)
@@ -59,6 +95,7 @@ function Leitor({ tab, trocar, aoSair }: { tab: Tab; trocar: () => void; aoSair:
   const roda = useRef<{ quadro: number; fecha: () => void } | null>(null)
   const posAtual = useRef(0)
   // Cada nota soa até a próxima da mesma corda
+  const [escritas] = useState(() => tab.notas.map((n) => notaEscrita(n.midi + 12, tab.bemois)))
   const [duras] = useState(() => tab.notas.map((n, i) => {
     const prox = tab.notas.slice(i + 1).find((m) => m.corda === n.corda)
     return prox ? prox.t - n.t : 12
@@ -102,6 +139,10 @@ function Leitor({ tab, trocar, aoSair }: { tab: Tab; trocar: () => void; aoSair:
 
   const secao = tab.secoes.findLast((s) => s.de <= pos + 0.5)
   const visiveis = tab.notas.filter((n) => n.t > pos - 4 && n.t < pos + 40)
+  // A nota que acabou de soar (ou o acorde), para dizer o nome
+  const ultima = pos > 0 ? tab.notas.findLast((n) => n.t <= pos + 0.3) : undefined
+  const soando = ultima ? tab.notas.map((n, i) => [n, i] as const).filter(([n]) => n.t === ultima.t) : []
+  const perto = (t: number) => Math.abs(t - pos) < 1
   const fim = pos >= tab.fim
   return (
     <main className="tab-leitor">
@@ -115,13 +156,18 @@ function Leitor({ tab, trocar, aoSair }: { tab: Tab; trocar: () => void; aoSair:
         ))}
         <div className="linha-agora" style={{ left: AGORA }} />
         {visiveis.map((n) => {
-          const perto = Math.abs(n.t - pos) < 1
+          const agora = perto(n.t)
           return (
-            <span key={`${n.t}-${n.corda}`} className={`nota-tab c${n.corda}${perto ? ' agora' : ''}${n.t < pos - 1 ? ' passou' : ''}`}
-              style={{ transform: `translate(${AGORA + (n.t - pos) * PX}px, ${(tab.cordas - 1 - n.corda) * ALTURA + ALTURA / 2}px)${perto ? ' scale(1.3)' : ''}` }}>{n.casa}</span>
+            <span key={`${n.t}-${n.corda}`} className={`nota-tab c${n.corda}${agora ? ' agora' : ''}${n.t < pos - 1 ? ' passou' : ''}`}
+              style={{ transform: `translate(${AGORA + (n.t - pos) * PX}px, ${(tab.cordas - 1 - n.corda) * ALTURA + ALTURA / 2}px)${agora ? ' scale(1.3)' : ''}` }}>{n.casa}</span>
           )
         })}
       </div>
+      <PautaCorrida tab={tab} escritas={escritas} pos={pos} perto={perto} />
+      <p className="soando">{soando.length ? soando.map(([n, i]) => {
+        const [nome, cifra] = nomesDa(escritas[i])
+        return <span key={i}><strong>{nome}</strong> {cifra} · corda {tab.afinacao[n.corda]}, casa {n.casa}</span>
+      }) : 'Aperte tocar: o nome de cada nota aparece aqui.'}</p>
       <input type="range" className="tab-tempo" min={0} max={tab.fim} step={1} value={Math.min(pos, tab.fim)} aria-label="Ponto da música" onChange={(e) => vai(Number(e.target.value))} />
       {tab.secoes.length > 1 && (
         <div className="tab-secoes" role="group" aria-label="Ir para a parte">
@@ -132,7 +178,7 @@ function Leitor({ tab, trocar, aoSair }: { tab: Tab; trocar: () => void; aoSair:
       <div className="alternar quatro" role="group" aria-label="Velocidade">
         {VELOCIDADES.map((v, i) => <button key={v} type="button" aria-pressed={vel === i} onClick={() => { setVel(i); if (tocando) toca(posAtual.current, i) }}>{v * 100}%</button>)}
       </div>
-      <p className="apoio">Cada número é a casa para apertar naquela corda; 0 é a corda solta. A tablatura não diz o ritmo exato: o app segue o espaço entre os números.</p>
+      <p className="apoio">Cada número é a casa para apertar naquela corda; 0 é a corda solta. Embaixo, a mesma nota na partitura: o 8 na clave quer dizer que o instrumento soa uma oitava abaixo do escrito. A tablatura não diz o ritmo exato: o app segue o espaço entre os números.</p>
       <button className="texto" onClick={() => { pausa(); trocar() }}>Abrir outra tablatura</button>
     </main>
   )
