@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afina, EXEMPLO, leTablatura, nomesDa, notaEscrita, tituloDoArquivo, usaBemois } from './tablatura'
+import { afina, batidasDe, EXEMPLO, gruposDe, leTablatura, nomesDa, notaEscrita, tituloDoArquivo, usaBemois } from './tablatura'
 import { midiDe } from './musica'
 
 // Um riff inventado, no formato dos sites de cifra
@@ -80,5 +80,43 @@ describe('partitura da tablatura', () => {
     expect(usaBemois([43, 46, 50, 51, 53].map((midi) => ({ midi })))).toBe(true)
     expect(usaBemois([40, 42, 44, 47, 49].map((midi) => ({ midi })))).toBe(false)
     expect(leTablatura(EXEMPLO)!.bemois).toBe(false)
+  })
+})
+
+describe('cifra, grupos e metrônomo', () => {
+  const CIFRA = `Tom: C
+[Intro] C  G  Am  F
+
+[Primeira Parte]
+C            G
+Brilha, brilha, lá no céu
+Am        F
+Uma estrela que é só eu`
+  it('lê os acordes por cima da letra, mesmo sem tablatura', () => {
+    const t = leTablatura(CIFRA, 'Cifra')!
+    expect(t.notas).toEqual([])
+    expect(t.afinacao).toEqual(['E', 'A', 'D', 'G', 'B', 'E'])
+    expect(t.cifra.map((l) => l.acordes.map((a) => a.nome).join(' '))).toEqual(['C G Am F', 'C G', 'Am F'])
+    expect(t.cifra[0]).toMatchObject({ secao: 'Intro', letra: '' })
+    expect(t.cifra[1].letra).toBe('Brilha, brilha, lá no céu')
+    expect(t.cifra[1].acordes[1].col).toBe(13)
+  })
+  it('tablatura com cifra junto guarda as duas', () => {
+    const t = leTablatura(`${CIFRA}\n${TEXTO}`)!
+    expect(t.notas.length).toBeGreaterThan(0)
+    expect(t.cifra).toHaveLength(3)
+  })
+  it('junta o que soa na mesma coluna e dá nome ao acorde', () => {
+    const t = leTablatura(TEXTO)!
+    const g = gruposDe(t)
+    expect(g.at(-1)!.nome).toBe('C')
+    expect(g.at(-1)!.idx).toHaveLength(4)
+    expect(g[0].nome).toBeNull()
+  })
+  it('metrônomo segue as barras de compasso', () => {
+    const t = leTablatura('e|----|----|\nB|----|----|\nG|----|----|\nD|----|----|\nA|----|----|\nE|-0--|-3--|')!
+    expect(t.compassos).toEqual([0, 4])
+    expect(batidasDe(t).map((b) => b.t)).toEqual([0, 1, 2, 3, 4, 5.25, 6.5, 7.75])
+    expect(batidasDe(t).filter((b) => b.forte).map((b) => b.t)).toEqual([0, 4])
   })
 })

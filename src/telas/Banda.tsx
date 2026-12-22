@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import type { Papel } from '../instrumentos'
-import { codifica, limpaNome, ranking, type Cartao } from '../amigos'
+import { codifica, limpaNome, type Cartao } from '../amigos'
 import { Astro } from '../astros'
 import { Nevasca } from '../neve'
-import { removeAmigo, temNuvem, useBanda, type Nuvem } from '../nuvem'
+import { removeAmigo, temNuvem, type BandaViva, type Nuvem } from '../nuvem'
 import { Folha, Icone, plural } from '../pecas'
 import { meuCartao, novoId, type Ficticio, type Progresso } from '../progresso'
 import { leCodigoVisual, nomeDe, sorteiaVisual, VISUAL, type Item } from '../visual'
 import { CartaoBateria, CartaoTab } from './Aprender'
 import { FormConta } from './Conta'
-import { Corrida } from './Corrida'
+import { Rankings } from './Rankings'
+import { estrelasDe } from '../bateria'
 import { EditaFicticio } from './EditaFicticio'
 import { Garagem } from './Garagem'
 
@@ -47,15 +48,14 @@ const Numeros = ({ xp, sequencia, sabidos }: { xp: number; sequencia: number; sa
 
 const visualDe = (c: Cartao) => leCodigoVisual(c.visual ?? '') ?? VISUAL
 
-interface Props { p: Progresso; hoje: number; nuvem: Nuvem; /** Chegou por um convite e ainda não tem conta */ convidado: boolean; ajusta: (x: { amigos?: Cartao[]; neve?: boolean }) => void; muda: (x: { nome?: string; ficticios?: Ficticio[] }) => void; veste: (x: Item) => void; salvaFicticio: (f: Ficticio) => void; abreBateria: () => void; abreTab: () => void }
-export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFicticio, abreBateria, abreTab }: Props) {
+interface Props { p: Progresso; hoje: number; nuvem: Nuvem; /** Chegou por um convite e ainda não tem conta */ convidado: boolean; ajusta: (x: { amigos?: Cartao[]; neve?: boolean }) => void; muda: (x: { nome?: string; ficticios?: Ficticio[] }) => void; veste: (x: Item) => void; salvaFicticio: (f: Ficticio) => void; abreBateria: () => void; abreTab: () => void; viva: BandaViva }
+export function Banda({ viva, p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFicticio, abreBateria, abreTab }: Props) {
   const [aviso, setAviso] = useState('')
   const [aberto, setAberto] = useState<Cartao | null>(null)
   const [vaga, setVaga] = useState<Papel | null>(null)
   const [edita, setEdita] = useState<Ficticio | null>(null)
   const [criaConta, setCriaConta] = useState(convidado)
   const { conta, codigo } = nuvem
-  const viva = useBanda(conta, nuvem.estado)
   const eu = meuCartao(p, hoje)
   // Com conta, a banda vem do servidor; sem conta, dos placares recebidos por link
   const amigos = conta ? viva.lista ?? [] : p.amigos
@@ -84,8 +84,8 @@ export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFic
       else if (m.ficticio) setEdita(p.ficticios.find((f) => f.id === m.id) ?? null)
       else setAberto(amigos.find((a) => a.id === m.id) ?? null)
     }} />
-    <CartaoBateria abre={abreBateria} />
-    <CartaoTab abre={abreTab} />
+    <CartaoBateria abre={abreBateria} p={p} />
+    <CartaoTab abre={abreTab} p={p} hoje={hoje} />
     <label className="chave"><span>Neve caindo</span><input type="checkbox" role="switch" checked={p.neve} onChange={(e) => ajusta({ neve: e.target.checked })} /></label>
     <button className="secundario" onClick={() => setEdita({ id: novoId(), nome: '', visual: sorteiaVisual() })}>Criar personagem fictício</button>
     {edita && <EditaFicticio key={edita.id} inicial={edita} fecha={() => setEdita(null)} salva={(f) => { salvaFicticio(f); setEdita(null) }}
@@ -120,21 +120,14 @@ export function Banda({ p, hoje, nuvem, convidado, ajusta, muda, veste, salvaFic
       <button className="principal" disabled={!!conta && !codigo} onClick={convida}>{!conta && amigos.length ? 'Enviar meu placar' : 'Chamar para a banda'}</button>
       {aviso && <p className="aviso-ok" role="status">{aviso}</p>}
       {conviteConta}
-      <h2>Ranking da semana</h2>
-      <p className="apoio">Começa de novo toda segunda.</p>
-      <Corrida abre={(id) => setAberto(amigos.find((a) => a.id === id) ?? null)} lista={ranking(eu, amigos, hoje).map((c) => {
-        const sou = c.id === p.id, idade = hoje - c.dia
-        return {
-          id: c.id, nome: c.nome, eu: sou, xp: c.xpSemana, visual: visualDe(c),
-          detalhe: sou || idade <= 0 ? plural(c.sequencia, 'dia seguido', 'dias seguidos') : `placar de ${plural(idade, 'dia', 'dias')} atrás`,
-        }
-      })} />
+      <Rankings p={p} hoje={hoje} amigos={amigos} abre={(id) => setAberto(amigos.find((a) => a.id === id) ?? null)} semPlacar={!!conta && viva.semPlacar} />
       <p className="apoio">{conta ? 'Quem abrir seu link e aceitar entra na sua banda, e você na dela.' : 'O link leva seu nome, seu visual, seu instrumento e seu placar de hoje. Para atualizar, mande de novo. Peça o link dos outros também: é assim que eles aparecem na sua garagem.'}</p>
 
       {aberto && (
         <Folha titulo={aberto.nome} aoFechar={() => setAberto(null)}>
           <div className="palco"><Astro visual={visualDe(aberto)} canta /></div>
           <Numeros xp={aberto.xp} sequencia={aberto.sequencia} sabidos={aberto.sabidos} />
+          <p className="apoio">Bateria: {plural(Object.values(aberto.bateria ?? {}).reduce((n, x) => n + estrelasDe(x ?? 0), 0), 'estrela', 'estrelas')} · Tablatura: {plural(aberto.tabs ?? 0, 'nota certa', 'notas certas')} nesta semana</p>
           <button className="secundario perigo" onClick={() => void tira(aberto)}>Tirar da banda</button>
         </Folha>
       )}

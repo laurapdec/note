@@ -28,7 +28,7 @@ describe('banco', () => {
     expect(sql).not.toMatch(/delete from auth|drop /i)
   })
   it('sem login não faz nada, e as tabelas são fechadas para todos', async () => {
-    for (const f of ['carregar()', 'banda(1,1)', "ver_convite('x')", "aceitar_convite('x')", 'apagar()', 'remover_amigo(gen_random_uuid())']) {
+    for (const f of ['carregar()', 'banda(1,1)', 'placares(1)', "ver_convite('x')", "aceitar_convite('x')", 'apagar()', 'remover_amigo(gen_random_uuid())']) {
       await expect(como(null, `select * from public.note_${f}`), f).rejects.toThrow(/permission denied/)
     }
     for (const t of ['jogadores', 'amizades']) for (const q of [`select * from public.note_${t}`, `delete from public.note_${t}`]) {
@@ -56,6 +56,22 @@ describe('banco', () => {
     expect((await banda(beto)).map((x) => x.nome)).toEqual(['Beto', 'Ana'])
     expect((await banda(caio)).map((x) => x.nome)).toEqual(['Caio'])
     expect(Object.keys((await banda(ana))[0])).not.toContain('dados')
+  })
+  it('placares da bateria e da tablatura só da banda, e dado estranho vira zero', async () => {
+    const grava = async (id: string, dados: unknown) => {
+      const [r] = await como(id, 'select * from public.note_carregar()')
+      await como(id, 'select public.note_salvar($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [r.versao, dados, 'X', 500, 10, 0, 4, 70, 3, 'rei---baixo'])
+    }
+    await grava(ana, { bateria: { rock: 88 }, tabs: { semana: 10, notas: 42, total: 50 } })
+    await grava(beto, { bateria: 'lixo', tabs: { semana: '10', notas: 999 } })
+    const placares = async (id: string, semana = 10) => Object.fromEntries((await como(id, 'select * from public.note_placares($1)', [semana])).map((x) => [x.id, [x.bateria, x.tabs]]))
+    expect(await placares(beto)).toEqual({ [ana]: [{ rock: 88 }, 42], [beto]: [{}, 0] })
+    expect((await placares(ana, 11))[ana]).toEqual([{ rock: 88 }, 0])
+    expect(Object.keys(await placares(caio))).toEqual([caio])
+    for (const [i, n] of [[ana, 'Ana'], [beto, 'Beto']]) {
+      const [r] = await como(i, 'select * from public.note_carregar()')
+      await como(i, 'select public.note_salvar($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [r.versao, { oi: n }, n, 500, 10, n === 'Beto' ? 90 : 40, 4, 70, 3, 'rei---baixo'])
+    }
   })
   it('zera a semana que passou e a sequência abandonada', async () => {
     expect((await banda(ana, 11, 74)).every((x) => x.xp_semana === 0 && x.sequencia === 0)).toBe(true)

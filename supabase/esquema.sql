@@ -69,6 +69,21 @@ language sql stable security definer set search_path = '' as $$
   order by 4 desc, 3 desc, 2
 $$;
 
+-- Placares dos minigames, para os rankings da bateria e da tablatura. Vêm do progresso salvo; o app confere os valores.
+create or replace function public.note_placares(p_semana integer)
+returns table (id uuid, bateria jsonb, tabs integer)
+language sql stable security definer set search_path = '' as $$
+  select j.id,
+    case when jsonb_typeof(j.dados -> 'bateria') = 'object' then j.dados -> 'bateria' else '{}'::jsonb end,
+    case when jsonb_typeof(j.dados -> 'tabs' -> 'semana') = 'number' and jsonb_typeof(j.dados -> 'tabs' -> 'notas') = 'number'
+      and (j.dados -> 'tabs' ->> 'semana')::numeric = p_semana
+      then least(greatest((j.dados -> 'tabs' ->> 'notas')::numeric, 0), 10000000)::integer else 0 end
+  from public.note_jogadores j
+  where j.id = auth.uid() or exists (
+    select 1 from public.note_amizades m
+    where (m.a = auth.uid() and m.b = j.id) or (m.b = auth.uid() and m.a = j.id))
+$$;
+
 create or replace function public.note_ver_convite(p_codigo text) returns table (nome text, visual text, sou_eu boolean, ja_amigo boolean)
 language sql stable security definer set search_path = '' as $$
   select j.nome, j.visual, j.id = auth.uid(), exists (
@@ -104,11 +119,11 @@ end $$;
 
 revoke execute on function
   public.note_carregar(), public.note_salvar(integer, jsonb, text, integer, integer, integer, integer, integer, integer, text),
-  public.note_banda(integer, integer), public.note_ver_convite(text), public.note_aceitar_convite(text),
+  public.note_banda(integer, integer), public.note_placares(integer), public.note_ver_convite(text), public.note_aceitar_convite(text),
   public.note_remover_amigo(uuid), public.note_apagar()
 from public, anon;
 grant execute on function
   public.note_carregar(), public.note_salvar(integer, jsonb, text, integer, integer, integer, integer, integer, integer, text),
-  public.note_banda(integer, integer), public.note_ver_convite(text), public.note_aceitar_convite(text),
+  public.note_banda(integer, integer), public.note_placares(integer), public.note_ver_convite(text), public.note_aceitar_convite(text),
   public.note_remover_amigo(uuid), public.note_apagar()
 to authenticated;

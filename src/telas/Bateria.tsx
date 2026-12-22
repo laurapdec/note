@@ -5,6 +5,9 @@ import { efeito } from '../efeitos'
 import { Icone, plural } from '../pecas'
 import type { Progresso } from '../progresso'
 import { acompanha, bate, contexto, para } from '../som'
+import { rankingBateria, type Cartao } from '../amigos'
+import { meuCartao } from '../progresso'
+import { Podio } from './Rankings'
 
 const TECLAS: Record<string, Tambor> = { KeyF: 'chimbal', Space: 'caixa', KeyJ: 'bumbo' }
 const NOME_TECLA: Record<Tambor, string> = { chimbal: 'F', caixa: 'espaço', bumbo: 'J' }
@@ -127,20 +130,25 @@ function Jogo({ id, aoFim, aoSair, aoFalhar }: { id: MusicaId; aoFim: (p: Placar
   )
 }
 
-interface Props { p: Progresso; aoTocar: (m: MusicaId, pct: number) => number; aoSair: () => void }
-export function Bateria({ p, aoTocar, aoSair }: Props) {
+interface Props { p: Progresso; hoje: number; amigos: Cartao[]; aoTocar: (m: MusicaId, pct: number) => { palhetas: number; xp: number }; aoSair: () => void }
+export function Bateria({ p, hoje, amigos, aoTocar, aoSair }: Props) {
   const [musica, setMusica] = useState<MusicaId | null>(null)
   const [vez, setVez] = useState(0)
-  const [fim, setFim] = useState<{ placar: Placar; pct: number; palhetas: number; recorde: boolean } | null>(null)
+  const [fim, setFim] = useState<{ placar: Placar; pct: number; palhetas: number; xp: number; recorde: boolean } | null>(null)
   const [erro, setErro] = useState('')
   const baterista = { ...p.visual, mao: 'baquetas' as const }
+  // Lugar no ranking da banda em cada música, quando há com quem comparar
+  const posicao = (m: MusicaId) => {
+    const r = rankingBateria([meuCartao(p, hoje), ...amigos], m), i = r.findIndex((c) => c.id === p.id)
+    return amigos.length && i >= 0 && r.length > 1 ? ` · ${i + 1}º de ${r.length} na banda` : ''
+  }
   // O toque no botão é o que libera o áudio no celular
   const comeca = (m: MusicaId) => { para(); try { contexto() } catch { return setErro('Não consegui tocar o som neste navegador.') } setErro(''); setFim(null); setVez((n) => n + 1); setMusica(m); scrollTo(0, 0) }
 
   if (musica && !fim) {
     return <Jogo key={vez} id={musica} aoSair={() => setMusica(null)} aoFalhar={(m) => { setErro(m); setMusica(null) }} aoFim={(placar) => {
       const pct = porcento(placar), recorde = pct > (p.bateria[musica] ?? 0)
-      setFim({ placar, pct, recorde, palhetas: aoTocar(musica, pct) })
+      setFim({ placar, pct, recorde, ...aoTocar(musica, pct) })
       if (p.efeitos && estrelasDe(pct)) efeito('fim')
     }} />
   }
@@ -155,8 +163,10 @@ export function Bateria({ p, aoTocar, aoSair }: Props) {
         <ul className="numeros">
           <li><Icone nome="certo" /><strong>{placar.perfeitas}/{placar.total}</strong>perfeitas</li>
           <li><Icone nome="chama" /><strong>{placar.melhor}</strong>seguidas</li>
-          <li><Icone nome="palheta" /><strong>+{fim.palhetas}</strong>palhetas</li>
+          <li><Icone nome="raio" /><strong>+{fim.xp}</strong>XP</li>
+          {fim.palhetas > 0 && <li><Icone nome="palheta" /><strong>+{fim.palhetas}</strong>palhetas</li>}
         </ul>
+        <Podio eu={p.id} unidade="%" lista={rankingBateria([meuCartao(p, hoje), ...amigos], musica).map((c) => ({ id: c.id, nome: c.nome, valor: c.bateria![musica]! }))} />
         {n < 3 && <p>{`Com ${METAS[n]}% você ganha ${n ? 'mais uma estrela' : 'a primeira estrela'}.`}{placar.sobras > 3 ? ' Toque só quando a batida chegar na linha: toque a mais tira pontos.' : ''}</p>}
         <div className="rodape">
           <button className="principal" onClick={() => comeca(musica)}>Tocar de novo</button>
@@ -175,11 +185,11 @@ export function Bateria({ p, aoTocar, aoSair }: Props) {
       <ul className="musicas">
         {musicas.map((m) => (
           <li key={m}><button className="secundario" onClick={() => comeca(m)}>
-            <span><strong>{MUSICAS[m].nome}</strong><small>{MUSICAS[m].dica}</small></span><Estrelas n={estrelasDe(p.bateria[m] ?? 0)} />
+            <span><strong>{MUSICAS[m].nome}</strong><small>{MUSICAS[m].dica}{posicao(m)}</small></span><Estrelas n={estrelasDe(p.bateria[m] ?? 0)} />
           </button></li>
         ))}
       </ul>
-      <p className="dica"><Icone nome="palheta" /><span>Cada estrela nova vale {plural(PREMIO_ESTRELA, 'palheta', 'palhetas')}.</span></p>
+      <p className="dica"><Icone nome="palheta" /><span>Cada estrela nova vale {plural(PREMIO_ESTRELA, 'palheta', 'palhetas')}. Cada vez que você toca ganha XP para o ranking da semana e mantém a sequência.</span></p>
     </main>
   )
 }

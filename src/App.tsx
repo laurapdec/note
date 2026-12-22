@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { decodifica, type Cartao } from './amigos'
 import { Astro } from './astros'
 import { TRILHAS, type Trilha } from './catalogo'
-import { aceitaConvite, useNuvem, verConvite, type Convite } from './nuvem'
+import { aceitaConvite, useBanda, useNuvem, verConvite, type Convite } from './nuvem'
 import { curto, Folha, Icone, plural, type NomeIcone } from './pecas'
 import { useProgresso } from './progresso'
 import { para, usaTimbre } from './som'
@@ -65,8 +65,11 @@ function Aceitar({ codigo, fecha }: { codigo: string; fecha: (aceitou: boolean) 
 const ABERTURA: NomeAstro[] = ['princesa', 'rei', 'moicano', 'poeta', 'rebelde']
 
 export function App() {
-  const { p, hoje, muda, compra, salvaFicticio, veste, compraPeca, sorteia, adiciona, concluiLicao, tocaBateria, ajusta, aplica } = useProgresso()
+  const { p, hoje, muda, compra, salvaFicticio, veste, compraPeca, sorteia, adiciona, concluiLicao, tocaBateria, tocaTab, ajusta, aplica } = useProgresso()
   const nuvem = useNuvem(p, aplica)
+  const viva = useBanda(nuvem.conta, nuvem.estado)
+  // Com conta, a banda vem do servidor; sem conta, dos placares recebidos por link
+  const amigos = nuvem.conta ? viva.lista ?? [] : p.amigos
   const [codigo, setCodigo] = useState(leConvite)
   const [versaoBanda, setVersaoBanda] = useState(0)
   const [aba, setAba] = useState(leAba)
@@ -123,8 +126,8 @@ export function App() {
     const sai = () => { para(); setAula(null); history.replaceState(null, '', '#aprender'); setAba('aprender'); scrollTo(0, 0) }
     return <MeuInstrumento value={mao}><TelaLicao aula={aula} p={p} hoje={hoje} aoSair={sai} aoConcluir={concluiLicao} veste={veste} /></MeuInstrumento>
   }
-  if (bateria) return <Bateria p={p} aoTocar={tocaBateria} aoSair={() => { setBateria(false); history.replaceState(null, '', `#${aba}`); scrollTo(0, 0) }} />
-  if (tablatura) return <Tablatura aoSair={() => { para(); setTablatura(false); history.replaceState(null, '', `#${aba}`); scrollTo(0, 0) }} />
+  if (bateria) return <Bateria p={p} hoje={hoje} amigos={amigos} aoTocar={tocaBateria} aoSair={() => { setBateria(false); history.replaceState(null, '', `#${aba}`); scrollTo(0, 0) }} />
+  if (tablatura) return <Tablatura p={p} hoje={hoje} amigos={amigos} aoTocar={tocaTab} aoSair={() => { para(); setTablatura(false); history.replaceState(null, '', `#${aba}`); scrollTo(0, 0) }} />
   const abreBateria = () => { para(); history.pushState(null, '', '#bateria'); setBateria(true); scrollTo(0, 0) }
   const abreTab = () => { para(); history.pushState(null, '', '#tab'); setTablatura(true); scrollTo(0, 0) }
   const comeca = (a: Aula) => { history.pushState(null, '', '#licao'); setAula(a); scrollTo(0, 0) }
@@ -141,7 +144,7 @@ export function App() {
         {aba === 'aprender' && <Aprender p={p} hoje={hoje} comeca={comeca} abrePerfil={() => vai('perfil')} abreBateria={abreBateria} abreTab={abreTab} escolheFoco={(foco) => ajusta({ foco })} />}
         {aba === 'colecao' && <Colecao p={p} />}
         {aba === 'missoes' && <Missoes p={p} hoje={hoje} compra={compra} />}
-        {aba === 'banda' && <Banda key={versaoBanda} p={p} hoje={hoje} nuvem={nuvem} convidado={!!codigo} ajusta={ajusta} muda={muda} veste={veste} salvaFicticio={salvaFicticio} abreBateria={abreBateria} abreTab={abreTab} />}
+        {aba === 'banda' && <Banda key={versaoBanda} viva={viva} p={p} hoje={hoje} nuvem={nuvem} convidado={!!codigo} ajusta={ajusta} muda={muda} veste={veste} salvaFicticio={salvaFicticio} abreBateria={abreBateria} abreTab={abreTab} />}
         {aba === 'perfil' && <Perfil p={p} muda={muda} ajusta={ajusta} nuvem={nuvem} abreConta={() => vai('banda')} veste={veste} compra={compraPeca} sorteia={sorteia} />}
       </main>
       <nav className="abas" aria-label="Páginas">

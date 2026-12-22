@@ -10,6 +10,8 @@ import { catalogo } from '../catalogo'
 import type { Foco } from '../licao'
 import { Treino } from './Treino'
 import { instrumentoDe } from '../instrumentos'
+import { estrelasDe, musicas } from '../bateria'
+import { semanaDe } from '../amigos'
 import { BarraNivel } from './Nivel'
 
 export interface Aula { tipo: 'licao' | 'desafio' | 'revisao' | 'treino'; titulo: string; alvos: Assunto[]; reforco: Assunto[]; desafio?: string }
@@ -18,15 +20,17 @@ interface Props { p: Progresso; hoje: number; comeca: (a: Aula) => void; abrePer
 const ICONES: Record<Grupo, NomeIcone> = { nota: 'nota', intervalo: 'intervalo', acorde: 'acorde', escala: 'escala', sol: 'partitura', fa: 'partitura', ritmo: 'ritmo' }
 const CURVA = [0, 62, 84, 40, -30, -78, -66, -14]
 
-/** Entrada do minigame. Aqui só para quem toca percussão; na banda, para todos. */
-export const CartaoBateria = ({ abre }: { abre: () => void }) => (
-  <button className="revisar" onClick={abre}><Icone nome="ritmo" /><span><strong>Jogar bateria</strong>Toque no ritmo e ganhe estrelas</span></button>
-)
+/** Entrada do minigame de bateria, com as estrelas já ganhas. */
+export const CartaoBateria = ({ abre, p }: { abre: () => void; p?: Progresso }) => {
+  const estrelas = p ? musicas.reduce((n, m) => n + estrelasDe(p.bateria[m] ?? 0), 0) : 0
+  return <button className="revisar claro" onClick={abre}><Icone nome="ritmo" /><span><strong>Jogar bateria</strong>{p && estrelas ? `${estrelas} de ${musicas.length * 3} estrelas · ` : ''}Toque no ritmo e ganhe XP</span></button>
+}
 
-/** Leitor de tablatura. Aqui só para quem toca instrumento de corda; na banda, para todos. */
-export const CartaoTab = ({ abre }: { abre: () => void }) => (
-  <button className="revisar" onClick={abre}><Icone nome="partitura" /><span><strong>Tocar tablatura</strong>Abra um PDF e veja as notas chegando</span></button>
-)
+/** Leitor de tablatura e cifra, com as notas certas da semana. */
+export const CartaoTab = ({ abre, p, hoje }: { abre: () => void; p?: Progresso; hoje?: number }) => {
+  const notas = p && hoje !== undefined && p.tabs.semana === semanaDe(hoje) ? p.tabs.notas : 0
+  return <button className="revisar claro" onClick={abre}><Icone nome="partitura" /><span><strong>Tablatura e partitura</strong>{notas ? `${plural(notas, 'nota certa', 'notas certas')} nesta semana · ` : ''}Toque com o YouTube, crie a sua e baixe em PDF</span></button>
+}
 
 export function Aprender({ p, hoje, comeca, abrePerfil, abreBateria, abreTab, escolheFoco }: Props) {
   const us = TRILHAS[p.trilha!].unidades.map((u: Unidade) => ({ ...u, nos: nosDaUnidade(u) }))
@@ -66,8 +70,13 @@ export function Aprender({ p, hoje, comeca, abrePerfil, abreBateria, abreTab, es
         <span><strong>Treino livre</strong>Escolha o assunto e o foco</span>
       </button>
       {treino && <Treino p={p} aoFechar={() => setTreino(false)} comeca={comeca} escolheFoco={escolheFoco} />}
-      {instrumentoDe(p.visual.mao).vista === 'braco' && <CartaoTab abre={abreTab} />}
-      {(p.visual.mao === 'baquetas' || p.visual.mao === 'pandeiro') && <CartaoBateria abre={abreBateria} />}
+      <section className="tocar-junto" aria-label="Tocar">
+        <h2>Tocar</h2>
+        {/* O que combina com o instrumento vem primeiro */}
+        {p.visual.mao === 'baquetas' || p.visual.mao === 'pandeiro' || instrumentoDe(p.visual.mao).vista !== 'braco'
+          ? <><CartaoBateria abre={abreBateria} p={p} /><CartaoTab abre={abreTab} p={p} hoje={hoje} /></>
+          : <><CartaoTab abre={abreTab} p={p} hoje={hoje} /><CartaoBateria abre={abreBateria} p={p} /></>}
+      </section>
       {us.map((u, i) => (
         <section key={u.nos[0].chave} aria-label={`Unidade ${i + 1}`}>
           <header className="unidade">

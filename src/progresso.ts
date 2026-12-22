@@ -39,6 +39,8 @@ export interface Progresso {
   ficticios: Ficticio[]
   /** Melhor resultado em cada música do minigame de bateria, em % */
   bateria: Partial<Record<MusicaId, number>>
+  /** Notas e acordes certos tocando tablatura: na semana (para o ranking) e no total */
+  tabs: { semana: number; notas: number; total: number }
   efeitos: boolean
   /** Neve caindo na página da banda */
   neve: boolean
@@ -85,7 +87,7 @@ export function interpreta(texto: string | null): Progresso {
   for (const [d, x] of Object.entries(obj(p.dias))) if (num(Number(d))) dias[Number(d)] = num(x)
   const bateria: Progresso['bateria'] = {}
   for (const [m, x] of Object.entries(obj(p.bateria))) if (ehMusica(m) && num(x)) bateria[m] = Math.min(num(x), 100)
-  const h = obj(p.hoje)
+  const h = obj(p.hoje), tb = obj(p.tabs)
   return {
     trilha: typeof p.trilha === 'string' && Object.hasOwn(TRILHAS, p.trilha) ? (p.trilha as Trilha) : null,
     xp: num(p.xp), sequencia, recorde: Math.max(num(p.recorde), sequencia), ultimoDia, sabidos, erros, dias,
@@ -100,7 +102,8 @@ export function interpreta(texto: string | null): Progresso {
     nome: typeof p.nome === 'string' ? limpaNome(p.nome) : '',
     amigos: lista(p.amigos).map(valida).filter((a) => a !== null),
     ficticios: lista(p.ficticios).map(obj).filter((f) => ehId(f.id)).map((f) => ({ id: f.id as string, nome: typeof f.nome === 'string' ? limpaNome(f.nome) : '', visual: limpaVisual(f.visual) })),
-    bateria, efeitos: p.efeitos !== false, neve: p.neve !== false, em: num(p.em), dono: typeof p.dono === 'string' ? p.dono : '',
+    bateria, tabs: { semana: num(tb.semana), notas: num(tb.notas), total: Math.max(num(tb.total), num(tb.notas)) },
+    efeitos: p.efeitos !== false, neve: p.neve !== false, em: num(p.em), dono: typeof p.dono === 'string' ? p.dono : '',
   }
 }
 
@@ -177,12 +180,39 @@ export function tocouBateria(p: Progresso, m: MusicaId, pct: number): Progresso 
   return { ...p, bateria: { ...p.bateria, [m]: pct }, palhetas: p.palhetas + PREMIO_ESTRELA * (estrelasDe(pct) - estrelasDe(antes)) }
 }
 
+/** XP por tocar: bateria rende pela porcentagem; tablatura, pelas notas certas. */
+export const xpDaBateria = (pct: number) => Math.round(Math.min(Math.max(pct, 0), 100) / 5)
+export const xpDaTab = (acertos: number) => Math.min(30, Math.round(acertos / 2))
+
+/** Tocar também conta: soma XP no dia e na semana, mantém a sequência e completa a missão de XP. */
+export function pratica(antes: Progresso, xp: number, hoje: number): Progresso {
+  if (xp <= 0) return antes
+  const p = viraDia(antes, hoje)
+  const sequencia = p.ultimoDia === hoje && p.sequencia ? p.sequencia : p.sequencia + 1
+  const h = p.hoje.dia === hoje ? p.hoje : { dia: hoje, xp: 0, licoes: 0, seguidas: 0, perfeitas: 0 }
+  const novo: Progresso = {
+    ...p, sequencia, recorde: Math.max(p.recorde, sequencia), ultimoDia: hoje, xp: p.xp + xp,
+    dias: { ...p.dias, [hoje]: (p.dias[hoje] ?? 0) + xp }, hoje: { ...h, dia: hoje, xp: h.xp + xp },
+  }
+  return { ...novo, palhetas: novo.palhetas + PREMIO_MISSAO * (prontas(novo, hoje).length - prontas(p, hoje).length) }
+}
+
+/** Soma as notas certas de uma vez tocando tablatura. */
+export function tocouTab(p: Progresso, acertos: number, hoje: number): Progresso {
+  if (acertos <= 0) return p
+  const semana = semanaDe(hoje), notas = (p.tabs.semana === semana ? p.tabs.notas : 0) + acertos
+  return pratica({ ...p, tabs: { semana, notas, total: p.tabs.total + acertos } }, xpDaTab(acertos), hoje)
+}
+
 export const noFeito = (p: Progresso, no: No) =>
   no.tipo === 'desafio' ? p.desafios.includes(no.chave) : no.alvos.every((e) => p.sabidos[e.id])
 
 export function meuCartao(p: Progresso, hoje: number): Cartao {
   const xpSemana = Object.entries(p.dias).reduce((n, [d, x]) => n + (semanaDe(Number(d)) === semanaDe(hoje) ? x : 0), 0)
-  return { id: p.id, nome: p.nome, dia: hoje, xp: p.xp, xpSemana, sequencia: p.sequencia, sabidos: Object.keys(p.sabidos).length, visual: codigoVisual(p.visual) }
+  return {
+    id: p.id, nome: p.nome, dia: hoje, xp: p.xp, xpSemana, sequencia: p.sequencia, sabidos: Object.keys(p.sabidos).length, visual: codigoVisual(p.visual),
+    ...(Object.keys(p.bateria).length ? { bateria: p.bateria } : {}), tabs: p.tabs.semana === semanaDe(hoje) ? p.tabs.notas : 0,
+  }
 }
 
 /** O que revisar: primeiro os menos firmes, depois os que esperam há mais tempo. */
@@ -205,8 +235,10 @@ export function une(local: Progresso, outro: Progresso): Progresso {
   for (const [d, x] of Object.entries(base.dias)) dias[Number(d)] = Math.max(x, dias[Number(d)] ?? 0)
   const bateria = { ...resto.bateria }
   for (const m of musicas) if (base.bateria[m]) bateria[m] = Math.max(base.bateria[m], bateria[m] ?? 0)
+  const [ta, tb] = [base.tabs, resto.tabs]
+  const tabs = { semana: Math.max(ta.semana, tb.semana), notas: ta.semana === tb.semana ? Math.max(ta.notas, tb.notas) : (ta.semana > tb.semana ? ta : tb).notas, total: Math.max(ta.total, tb.total) }
   return {
-    ...base, bateria, trilha: local.trilha, foco: local.foco, efeitos: local.efeitos, neve: local.neve, dono: local.dono, amigos: local.amigos,
+    ...base, bateria, tabs, trilha: local.trilha, foco: local.foco, efeitos: local.efeitos, neve: local.neve, dono: local.dono, amigos: local.amigos,
     nome: base.nome || resto.nome, xp: Math.max(base.xp, resto.xp), recorde: Math.max(base.recorde, resto.recorde),
     sequencia: recente.sequencia, ultimoDia: recente.ultimoDia, hoje: resto.hoje.dia > base.hoje.dia ? resto.hoje : base.hoje,
     sabidos: { ...resto.sabidos, ...base.sabidos }, erros: { ...resto.erros, ...base.erros }, dias,
@@ -263,8 +295,17 @@ export function useProgresso() {
     veste: (x: Peca) => mexe((a) => veste(a, x)),
     compraPeca: (x: Peca) => mexe((a) => compraPeca(a, x)),
     sorteia: () => mexe((a) => sorteia(a)),
-    /** Devolve quantas palhetas rendeu */
-    tocaBateria: (m: MusicaId, pct: number) => { mexe((a) => tocouBateria(a, m, pct)); return tocouBateria(p, m, pct).palhetas - p.palhetas },
+    /** Devolve quanto rendeu */
+    tocaBateria: (m: MusicaId, pct: number) => {
+      const dia = diaDe(), f = (a: Progresso) => pratica(tocouBateria(a, m, pct), xpDaBateria(pct), dia), depois = f(p)
+      setHoje(dia); mexe(f)
+      return { palhetas: depois.palhetas - p.palhetas, xp: depois.xp - p.xp }
+    },
+    tocaTab: (acertos: number) => {
+      const dia = diaDe(), depois = tocouTab(p, acertos, dia)
+      setHoje(dia); mexe((a) => tocouTab(a, acertos, dia))
+      return { palhetas: depois.palhetas - p.palhetas, xp: depois.xp - p.xp }
+    },
     aplica: setP,
     adiciona: (c: Cartao) => setP((x) => ({ ...x, amigos: junta(x.amigos, c) })),
     concluiLicao: (r: Resultado): Ganhos => {

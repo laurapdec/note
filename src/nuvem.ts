@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { semanaDe, type Cartao } from './amigos'
+import { limpaBateria, semanaDe, type Cartao } from './amigos'
 import { diaDe, interpreta, juntaConta, meuCartao, paraNuvem, type Progresso } from './progresso'
 
 // Endereço e chave pública ficam em .env. Sem eles, o app funciona sem contas.
@@ -123,12 +123,23 @@ export type Nuvem = ReturnType<typeof useNuvem>
 export function useBanda(conta: Conta | null | undefined, estado: string) {
   const [lista, setLista] = useState<Cartao[] | null>(null)
   const [erro, setErro] = useState(false)
+  /** O servidor ainda não tem os placares dos minigames (falta rodar o esquema novo) */
+  const [semPlacar, setSemPlacar] = useState(false)
   const id = conta?.id
   const busca = useCallback(async () => {
     try {
-      const dia = diaDe()
-      const jogadores = await chama<Jogador[]>('banda', { p_semana: semanaDe(dia), p_hoje: dia })
-      setLista(jogadores.filter((j) => !j.eu).map((j) => ({ id: j.id, nome: j.nome || 'Sem nome', dia, xp: j.xp, xpSemana: j.xp_semana, sequencia: j.sequencia, sabidos: j.sabidos, visual: j.visual })))
+      const dia = diaDe(), semana = semanaDe(dia)
+      const [jogadores, placares] = await Promise.all([
+        chama<Jogador[]>('banda', { p_semana: semana, p_hoje: dia }),
+        chama<{ id: string; bateria: unknown; tabs: number }[]>('placares', { p_semana: semana }).catch(() => null),
+      ])
+      const de = new Map(placares?.map((x) => [x.id, x]))
+      setLista(jogadores.filter((j) => !j.eu).map((j) => {
+        const pl = de.get(j.id), bateria = limpaBateria(pl?.bateria)
+        return { id: j.id, nome: j.nome || 'Sem nome', dia, xp: j.xp, xpSemana: j.xp_semana, sequencia: j.sequencia, sabidos: j.sabidos, visual: j.visual,
+          ...(bateria ? { bateria } : {}), tabs: Number.isInteger(pl?.tabs) ? Math.max(0, pl!.tabs) : 0 }
+      }))
+      setSemPlacar(placares === null)
       setErro(false)
     } catch { setErro(true) }
   }, [])
@@ -139,5 +150,6 @@ export function useBanda(conta: Conta | null | undefined, estado: string) {
     const t = setInterval(() => { if (!document.hidden) void busca() }, 20_000)
     return () => clearInterval(t)
   }, [id, estado, busca])
-  return { lista, erro, busca }
+  return { lista, erro, semPlacar, busca }
 }
+export type BandaViva = ReturnType<typeof useBanda>
